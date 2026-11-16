@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { darken, gridSize, gridToSvg, outlineGrid, paletteOf, snapSupersampled, snapToPalette, type PixelGrid } from './avatar/pixel'
+import { darken, lightOf, shadeGrid, shadeOf, gridSize, gridToSvg, outlineGrid, paletteOf, snapSupersampled, snapToPalette, type PixelGrid } from './avatar/pixel'
 import { generateCharacter } from './random'
 
 const rgba = (pixels: [number, number, number, number][]) => new Uint8ClampedArray(pixels.flat())
@@ -39,6 +39,54 @@ describe('snapSupersampled', () => {
   })
   it('leaves a pixel empty when most samples are', () => {
     expect(snapSupersampled(rgba([red, none, none, none]), 1, 2, palette).cells[0]).toBe(-1)
+  })
+})
+
+describe('shadeGrid', () => {
+  // A 4×4 square of colour 0 in a 6×6 grid, with one pixel of colour 1 (the eyes) inside.
+  const square = () => {
+    const cells = new Int16Array(36).fill(-1)
+    for (let y = 1; y <= 4; y += 1) for (let x = 1; x <= 4; x += 1) cells[y * 6 + x] = 0
+    cells[2 * 6 + 3] = 1
+    return { size: 6, cells, colors: ['#3366cc', '#000000'] } as PixelGrid
+  }
+  const nameOf = (grid: PixelGrid, x: number, y: number) => {
+    const c = grid.cells[y * 6 + x]
+    return c === -1 ? 'empty' : grid.colors[c]
+  }
+
+  it('lights the top and left edges and shades the bottom', () => {
+    const out = shadeGrid(square(), { skip: [1], depth: 1 })
+    expect(nameOf(out, 1, 1)).toBe(lightOf('#3366cc'))
+    expect(nameOf(out, 4, 1)).toBe(lightOf('#3366cc'))
+    expect(nameOf(out, 1, 3)).toBe(lightOf('#3366cc'))
+    expect(nameOf(out, 2, 4)).toBe(shadeOf('#3366cc'))
+    expect(nameOf(out, 4, 3)).toBe(shadeOf('#3366cc'))
+    expect(nameOf(out, 2, 3)).toBe('#3366cc')
+  })
+
+  it('leaves skipped colours and empty pixels alone', () => {
+    const out = shadeGrid(square(), { skip: [1] })
+    expect(nameOf(out, 3, 2)).toBe('#000000')
+    expect(nameOf(out, 0, 0)).toBe('empty')
+  })
+
+  it('puts no halo round the eyes', () => {
+    const out = shadeGrid(square(), { skip: [1], depth: 1 })
+    expect(nameOf(out, 3, 3)).toBe('#3366cc') // under the eye
+  })
+
+  it('adds each shade once', () => {
+    const out = shadeGrid(square(), { skip: [1] })
+    expect(out.colors).toHaveLength(4)
+  })
+
+  it('moves light toward warm and shadow toward cool', () => {
+    const [r1, , b1] = [0x33, 0x66, 0xcc]
+    const light = parseInt(lightOf('#3366cc').slice(1), 16)
+    const shade = parseInt(shadeOf('#3366cc').slice(1), 16)
+    expect((light >> 16) & 255).toBeGreaterThan(r1)
+    expect(shade & 255).toBeLessThan(b1)
   })
 })
 

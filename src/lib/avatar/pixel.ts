@@ -12,9 +12,11 @@ export type PixelSettings = {
   outline: boolean
   /** Frames per second: low rates give the stepped motion of sprites. 0 is every frame. */
   fps: number
+  /** Light from the top left: a lit edge above, a shadow below, on the body and its parts. */
+  shading: boolean
 }
 
-export const defaultPixelSettings: PixelSettings = { resolution: 32, outline: true, fps: 12 }
+export const defaultPixelSettings: PixelSettings = { resolution: 32, outline: true, fps: 12, shading: true }
 export const pixelResolutions = [24, 32, 48, 64] as const
 
 /** Room around the picture for clips that move the body past it, as a share of each side. */
@@ -106,6 +108,65 @@ export const snapSupersampled = (rgba: Uint8ClampedArray, size: number, factor: 
     }
   }
   return { size, cells, colors: [...palette] }
+}
+
+const mix = (hex: string, toward: string, amount: number) => {
+  const a = rgbOf(hex)
+  const b = rgbOf(toward)
+  return hexOf(a.map((c, i) => Math.round(c + (b[i] - c) * amount)) as Rgb)
+}
+
+// As pixel artists do, the light is warm and the shadow cool: shades move in hue, not only in
+// brightness, which keeps them from looking grey.
+const LIGHT = '#fff4d6'
+const SHADE = '#2b1d55'
+export const lightOf = (hex: string) => mix(hex, LIGHT, 0.32)
+export const shadeOf = (hex: string) => mix(hex, SHADE, 0.3)
+
+/**
+ * Shades a grid with a light from the top left. In each area of one colour, a pixel whose
+ * neighbour above or to the left is not of that area is lit; one with the edge below or to the
+ * right within `depth` pixels is in shadow. Lit wins where both apply, so thin parts keep a
+ * highlight. Colours listed in `skip` (the eyes) stay flat.
+ */
+export const shadeGrid = (grid: PixelGrid, { skip = [] as number[], depth = 2 } = {}): PixelGrid => {
+  const { size, cells } = grid
+  const colors = [...grid.colors]
+  const lit = new Map<number, number>()
+  const shaded = new Map<number, number>()
+  const variant = (map: Map<number, number>, c: number, make: (hex: string) => string) => {
+    let index = map.get(c)
+    if (index === undefined) {
+      index = colors.push(make(grid.colors[c])) - 1
+      map.set(c, index)
+    }
+    return index
+  }
+  // The face sits on the body: next to an eye, the body goes on as if the eye were not there,
+  // so the eyes get no halo.
+  const at = (x: number, y: number, c: number) => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return -1
+    const value = cells[y * size + x]
+    return skip.includes(value) ? c : value
+  }
+  const next = cells.slice()
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const c = cells[y * size + x]
+      if (c === -1 || skip.includes(c)) continue
+      if (at(x, y - 1, c) !== c || at(x - 1, y, c) !== c) {
+        next[y * size + x] = variant(lit, c, lightOf)
+        continue
+      }
+      let edge = false
+      for (let d = 1; d <= depth && !edge; d += 1) {
+        // The shadow is deeper below than to the right: the light comes mostly from above.
+        edge = at(x, y + d, c) !== c || (d === 1 && at(x + 1, y, c) !== c)
+      }
+      if (edge) next[y * size + x] = variant(shaded, c, shadeOf)
+    }
+  }
+  return { size, cells: next, colors }
 }
 
 /** Adds a one-pixel line, in `color`, on every empty pixel that touches the silhouette. */
@@ -269,7 +330,14 @@ export const pixelate = (character: Readonly<AvatarCharacter>, scene: CharacterS
   const fine = size * SUPERSAMPLE
   const ctx = scratchCanvas(fine)
   drawScene(ctx, character, scene, settings.resolution, SUPERSAMPLE)
-  const grid = snapSupersampled(ctx.getImageData(0, 0, fine, fine).data, size, SUPERSAMPLE, paletteOf(character))
+  const palette = paletteOf(character)
+  let grid = snapSupersampled(ctx.getImageData(0, 0, fine, fine).data, size, SUPERSAMPLE, palette)
+  if (settings.shading) {
+    // The eyes, nose and mouth share one colour and stay flat; on a body of that same colour
+    // there is nothing to keep apart.
+    const eyes = palette.indexOf(character.colors.eyes.toLowerCase())
+    grid = shadeGrid(grid, { skip: eyes > 0 ? [eyes] : [], depth: settings.resolution >= 48 ? 3 : 2 })
+  }
   return settings.outline ? outlineGrid(grid, pixelOutlineColor(character)) : grid
 }
 

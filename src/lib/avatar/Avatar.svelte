@@ -86,6 +86,7 @@
     void character
     void pixel?.resolution
     void pixel?.outline
+    void pixel?.shading
     void canvas
     draw()
   })

@@ -23,7 +23,8 @@ Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'
 - **Pixel art** : un mode de rendu qui garde le même moteur et les mêmes animations. Chaque image est
   dessinée sur une petite grille (24 à 64 px), chaque pixel prend la couleur majoritaire de 4×4
   échantillons parmi celles du personnage (aucune couleur de bord inventée), avec un contour d'1 px
-  optionnel et une cadence de sprite (8, 12 ou 24 i/s). Les copies PNG/SVG gardent des pixels nets.
+  optionnel, un ombrage façon pixel art (reflet chaud en haut à gauche, ombre froide en bas,
+  yeux laissés à plat) et une cadence de sprite (8, 12 ou 24 i/s). Les copies PNG/SVG gardent des pixels nets.
 - Import / export `.avatar.json`, compatible avec les renderers `@bible-strong/avatar-web`,
   `avatar-react` et `avatar-react-native`.
 

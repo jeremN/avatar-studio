@@ -221,6 +221,7 @@
           <option value={24}>24 i/s</option>
           <option value={0}>Fluide</option>
         </select>
+        <label class="outline-toggle"><input type="checkbox" bind:checked={render.pixelSettings.shading} /> Ombrage</label>
         <label class="outline-toggle"><input type="checkbox" bind:checked={render.pixelSettings.outline} /> Contour</label>
       {/if}
     </div>
