@@ -30,9 +30,9 @@ export const svgToPng = (svg: string, size = 512): Promise<Blob> =>
  * Copies a PNG. The blob is handed over as a promise: Safari only allows the clipboard while the
  * click is being handled, and drawing the PNG takes longer than that.
  */
-export const copyPng = async (svg: string, size = 512) => {
+export const copyPng = async (png: Promise<Blob>) => {
   if (typeof ClipboardItem === 'undefined') throw new Error('Copie d’image non prise en charge')
-  await navigator.clipboard.write([new ClipboardItem({ 'image/png': svgToPng(svg, size) })])
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
 }
 
 /** Copies the SVG: as an image where the browser takes one, and always as text. */

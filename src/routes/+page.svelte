@@ -10,9 +10,11 @@
   } from '@bible-strong/avatar-core'
   import Avatar from '#lib/avatar/Avatar.svelte'
   import { decodeCharacter, encodeCharacter, linkOf, parseLink } from '#lib/codec.js'
-  import { copyPng, copySvg, download, downloadCharacter, fileNameOf, svgToPng } from '#lib/exporting.js'
+  import { copyPng, copySvg, download, downloadCharacter, fileNameOf } from '#lib/exporting.js'
   import { generateCharacter, generateTeam, randomSeed } from '#lib/random.js'
   import { team } from '#lib/team.svelte.js'
+  import { render } from '#lib/render.svelte.js'
+  import { pixelResolutions } from '#lib/avatar/pixel.js'
   import Inspector from '#lib/ui/Inspector.svelte'
   import TeamView from '#lib/ui/TeamView.svelte'
 
@@ -110,6 +112,7 @@
 
   onMount(() => {
     team.init()
+    render.init()
     readAddress()
     const onHash = () => {
       if (location.hash !== lastWritten) readAddress()
@@ -129,13 +132,15 @@
     return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`
   }
   const snapshot = (size?: number) => avatar?.snapshot({ background: backgroundColor(), size }) ?? ''
+  const png = (size: number) => avatar?.snapshotPng(size, backgroundColor()) ?? Promise.reject(new Error('Rien à copier'))
+  const pixelNote = $derived(render.pixel ? ' · pixels nets' : '')
   const shareUrl = (hash: string) => `${location.origin}${location.pathname}#${hash}`
 
   const copyLink = () => attempt(() => navigator.clipboard.writeText(shareUrl(link ?? '')), 'Lien copié')
-  const copyImage = () => attempt(() => copyPng(snapshot(512), 512), 'PNG copié (512 px)')
+  const copyImage = () => attempt(() => copyPng(png(512)), `PNG copié (≈512 px${pixelNote})`)
   const copyVector = () => attempt(() => copySvg(snapshot(512)), 'SVG copié')
   const downloadPng = () =>
-    attempt(async () => download(`${fileNameOf(plain)}.png`, await svgToPng(snapshot(1024), 1024)), 'PNG téléchargé')
+    attempt(async () => download(`${fileNameOf(plain)}.png`, await png(1024)), 'PNG téléchargé')
 
   let fileInput = $state<HTMLInputElement>()
   const importFile = async (file: File | undefined) => {
@@ -201,6 +206,24 @@
       <span class="logo" style:background={plain.colors.body}></span>
       Avatar Studio
     </div>
+    <div class="render" role="group" aria-label="Rendu">
+      <button aria-pressed={render.mode === 'vector'} onclick={() => (render.mode = 'vector')}>Lisse</button>
+      <button aria-pressed={render.mode === 'pixel'} onclick={() => (render.mode = 'pixel')}>Pixel art</button>
+      {#if render.mode === 'pixel'}
+        <select aria-label="Résolution" bind:value={render.pixelSettings.resolution}>
+          {#each pixelResolutions as resolution (resolution)}
+            <option value={resolution}>{resolution} px</option>
+          {/each}
+        </select>
+        <select aria-label="Cadence" bind:value={render.pixelSettings.fps}>
+          <option value={8}>8 i/s</option>
+          <option value={12}>12 i/s</option>
+          <option value={24}>24 i/s</option>
+          <option value={0}>Fluide</option>
+        </select>
+        <label class="outline-toggle"><input type="checkbox" bind:checked={render.pixelSettings.outline} /> Contour</label>
+      {/if}
+    </div>
     <nav>
       <button aria-pressed={view === 'studio'} onclick={() => (view = 'studio')}>Atelier</button>
       <button aria-pressed={view === 'team'} onclick={() => (view = 'team')}>
@@ -214,7 +237,7 @@
       <span>Équipe partagée :</span>
       <div class="shared-avatars">
         {#each shared as member, index (index)}
-          <Avatar character={member} size={44} label={member.name} />
+          <Avatar character={member} size={44} label={member.name} pixel={render.pixel} />
         {/each}
       </div>
       <button class="primary" onclick={acceptShared}>Ajouter à mon équipe</button>
@@ -238,7 +261,7 @@
 
         <div class="avatar-wrap">
           {#if valid.ok}
-            <Avatar bind:this={avatar} character={plain} state={playing} {face} {followPointer} size="min(360px, 70vw)" label={plain.name} />
+            <Avatar bind:this={avatar} character={plain} state={playing} {face} {followPointer} pixel={render.pixel} size="min(360px, 70vw)" label={plain.name} />
           {:else}
             <p class="problem">{valid.errors[0].path} : {valid.errors[0].message}</p>
           {/if}
@@ -361,6 +384,41 @@
     height: 1.1rem;
     border-radius: 50%;
     transition: background 300ms;
+  }
+  .render {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    margin-left: auto;
+    margin-right: 0.75rem;
+  }
+  .render button {
+    font-size: 0.82rem;
+    padding: 0.35rem 0.75rem;
+    border: none;
+    border-radius: 9px;
+    background: none;
+  }
+  .render button[aria-pressed='true'] {
+    background: var(--ink);
+    color: white;
+  }
+  .render select {
+    font-size: 0.8rem;
+    padding: 0.3rem 0.4rem;
+    border-radius: 8px;
+  }
+  .outline-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0 0.4rem;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
   nav {
     display: flex;

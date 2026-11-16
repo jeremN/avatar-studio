@@ -20,6 +20,10 @@ Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'
 - Éditeur : forme du corps, couleurs et palettes, parties (oreilles, antenne, pieds, rayons… ou forme
   libre, avec duplication en miroir), yeux, nez, bouche, contour, perspective.
 - Lecteur : tous les états du catalogue (`idle`, `thinking`, `happy`…), visages, gestes, suivi de la souris.
+- **Pixel art** : un mode de rendu qui garde le même moteur et les mêmes animations. Chaque image est
+  dessinée sur une petite grille (24 à 64 px), chaque pixel prend la couleur majoritaire de 4×4
+  échantillons parmi celles du personnage (aucune couleur de bord inventée), avec un contour d'1 px
+  optionnel et une cadence de sprite (8, 12 ou 24 i/s). Les copies PNG/SVG gardent des pixels nets.
 - Import / export `.avatar.json`, compatible avec les renderers `@bible-strong/avatar-web`,
   `avatar-react` et `avatar-react-native`.
 
@@ -39,6 +43,8 @@ pnpm build      # site statique dans build/
 | ------------------------------- | --------------------------------------------------------------------- |
 | `src/lib/avatar/markup.ts`      | Une scène du moteur → SVG (utilisé par l'affichage et les exports)    |
 | `src/lib/avatar/Avatar.svelte`  | Avatar animé : boucle du moteur, état, visage, gestes, regard         |
+| `src/lib/avatar/pixel.ts`      | Rendu pixel art : grille, couleurs, contour, export PNG/SVG nets      |
+| `src/lib/render.svelte.ts`      | Choix du rendu (lisse / pixel art), gardé dans le navigateur          |
 | `src/lib/random.ts`             | Tirage d'un personnage / d'une équipe à partir d'une graine           |
 | `src/lib/codec.ts`              | Liens courts : encodage binaire d'un personnage et lecture de l'URL   |
 | `src/lib/exporting.ts`          | Presse‑papiers (PNG, SVG) et fichiers                                 |

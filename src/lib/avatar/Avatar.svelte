@@ -15,6 +15,8 @@
     type GestureName,
   } from '@bible-strong/avatar-core'
   import { sceneContent, sceneMarkup, uniqueId } from './markup'
+  import { svgToPng } from '../exporting'
+  import { gridToPng, gridToRgba, gridToSvg, pixelate, scaleFor, PIXEL_MARGIN, type PixelSettings } from './pixel'
 
   type Props = {
     character: AvatarCharacter
@@ -24,6 +26,8 @@
     size?: number | string
     paused?: boolean
     label?: string
+    /** Draw as pixel art instead of smooth shapes. */
+    pixel?: PixelSettings | null
   }
 
   let {
@@ -34,6 +38,7 @@
     size = 240,
     paused = false,
     label = 'Avatar',
+    pixel = null,
   }: Props = $props()
 
   const id = uniqueId()
@@ -48,9 +53,25 @@
   )
   let content = $state('')
   let host: HTMLSpanElement
+  let canvas: HTMLCanvasElement | undefined = $state()
+  let pixels: ImageData | null = null
 
+  const scene = () => renderCharacterFrame(character, engineFrame(engine))
   const draw = () => {
-    content = sceneContent(character, renderCharacterFrame(character, engineFrame(engine)), id)
+    if (pixel) drawPixels()
+    else content = sceneContent(character, scene(), id)
+  }
+  const drawPixels = () => {
+    if (!pixel || !canvas) return
+    const grid = pixelate(character, scene(), pixel)
+    if (canvas.width !== grid.size) {
+      canvas.width = grid.size
+      canvas.height = grid.size
+      pixels = null
+    }
+    pixels ??= new ImageData(grid.size, grid.size)
+    gridToRgba(grid, pixels.data)
+    canvas.getContext('2d')?.putImageData(pixels, 0, 0)
   }
 
   // Props drive the engine.
@@ -61,8 +82,11 @@
     setEngineFace(engine, face)
   })
   $effect(() => {
-    // A new character redraws at once, even while paused.
+    // A new character or new settings redraw at once, even while paused.
     void character
+    void pixel?.resolution
+    void pixel?.outline
+    void canvas
     draw()
   })
   $effect(() => {
@@ -88,11 +112,19 @@
     let visible = true
     let request: number | null = null
     let last: number | undefined
+    let sinceDrawn = Infinity
     const tick = (now: number) => {
       request = null
-      if (!paused) advanceEngine(engine, last === undefined ? 0 : (now - last) / 1000)
+      const step = last === undefined ? 0 : (now - last) / 1000
+      if (!paused) advanceEngine(engine, step)
       last = now
-      draw()
+      // At a low frame rate the motion steps like a sprite's; the engine still runs smoothly.
+      sinceDrawn += step
+      const every = pixel?.fps ? 1 / pixel.fps : 0
+      if (sinceDrawn >= every) {
+        sinceDrawn = every ? sinceDrawn % every : 0
+        draw()
+      }
       if (visible && !reduced) request = requestAnimationFrame(tick)
     }
     const observer = new IntersectionObserver(entries => {
@@ -120,13 +152,23 @@
 
   /** The picture shown right now, as a standalone SVG document. */
   export function snapshot(options: { background?: string | null; size?: number } = {}) {
-    return sceneMarkup(character, renderCharacterFrame(character, engineFrame(engine)), {
-      id: uniqueId('snap'),
-      ...options,
-    })
+    if (pixel) return gridToSvg(pixelate(character, scene(), pixel), options)
+    return sceneMarkup(character, scene(), { id: uniqueId('snap'), ...options })
+  }
+
+  /** The picture shown right now as a PNG about `size` pixels wide; pixel art keeps square pixels. */
+  export function snapshotPng(size: number, background: string | null = null) {
+    if (pixel) {
+      const grid = pixelate(character, scene(), pixel)
+      return gridToPng(grid, scaleFor(grid, size), background)
+    }
+    return svgToPng(snapshot({ background, size }), size)
   }
 
   const dimension = $derived(typeof size === 'number' ? `${size}px` : size)
+  // The pixel canvas also covers the margin round the picture: drawn larger and pulled back.
+  const bleed = `${-PIXEL_MARGIN * 100}%`
+  const span = `${(1 + 2 * PIXEL_MARGIN) * 100}%`
 </script>
 
 <span
@@ -137,12 +179,21 @@
   style:width={dimension}
   style:height={dimension}
 >
-  <svg viewBox="-150 -150 300 300" aria-hidden="true">{@html content}</svg>
+  {#if pixel}
+    <canvas bind:this={canvas} aria-hidden="true" style:inset={bleed} style:width={span} style:height={span}></canvas>
+  {:else}
+    <svg viewBox="-150 -150 300 300" aria-hidden="true">{@html content}</svg>
+  {/if}
 </span>
 
 <style>
   .avatar {
     display: inline-block;
+    position: relative;
+  }
+  canvas {
+    position: absolute;
+    image-rendering: pixelated;
   }
   svg {
     display: block;

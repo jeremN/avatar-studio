@@ -1,6 +1,7 @@
 <script lang="ts">
   import Avatar from '#lib/avatar/Avatar.svelte'
   import { team } from '#lib/team.svelte.js'
+  import { render } from '#lib/render.svelte.js'
 
   type Props = {
     onopen: (id: string) => void
@@ -43,6 +44,7 @@
               state={hovered === member.id ? 'excited' : moods[index % moods.length]}
               size={150}
               label={member.character.name}
+              pixel={render.pixel}
             />
           </button>
           <div class="meta">
