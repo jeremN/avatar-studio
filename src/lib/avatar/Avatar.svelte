@@ -14,7 +14,7 @@
     type AvatarCharacter,
     type GestureName,
   } from '@bible-strong/avatar-core'
-  import { sceneContent, sceneMarkup, uniqueId } from './markup'
+  import { sceneContent, sceneMarkup, uniqueId, type Look } from './markup'
   import { svgToPng } from '../exporting'
   import { gridToPng, gridToRgba, gridToSvg, pixelate, scaleFor, PIXEL_MARGIN, type PixelSettings } from './pixel'
 
@@ -28,6 +28,8 @@
     label?: string
     /** Draw as pixel art instead of smooth shapes. */
     pixel?: PixelSettings | null
+    /** Flat shapes, or painted by hand. Pixel art, when given, comes first. */
+    look?: Look
   }
 
   let {
@@ -39,6 +41,7 @@
     paused = false,
     label = 'Avatar',
     pixel = null,
+    look = 'smooth',
   }: Props = $props()
 
   const id = uniqueId()
@@ -59,7 +62,7 @@
   const scene = () => renderCharacterFrame(character, engineFrame(engine))
   const draw = () => {
     if (pixel) drawPixels()
-    else content = sceneContent(character, scene(), id)
+    else content = sceneContent(character, scene(), id, look)
   }
   const drawPixels = () => {
     if (!pixel || !canvas) return
@@ -87,6 +90,7 @@
     void pixel?.resolution
     void pixel?.outline
     void pixel?.shading
+    void look
     void canvas
     draw()
   })
@@ -121,7 +125,8 @@
       last = now
       // At a low frame rate the motion steps like a sprite's; the engine still runs smoothly.
       sinceDrawn += step
-      const every = pixel?.fps ? 1 / pixel.fps : 0
+      // The painted look runs its filter on every frame: 30 a second is plenty for it.
+      const every = pixel?.fps ? 1 / pixel.fps : !pixel && look === 'paint' ? 1 / 30 : 0
       if (sinceDrawn >= every) {
         sinceDrawn = every ? sinceDrawn % every : 0
         draw()
@@ -154,7 +159,7 @@
   /** The picture shown right now, as a standalone SVG document. */
   export function snapshot(options: { background?: string | null; size?: number } = {}) {
     if (pixel) return gridToSvg(pixelate(character, scene(), pixel), options)
-    return sceneMarkup(character, scene(), { id: uniqueId('snap'), ...options })
+    return sceneMarkup(character, scene(), { id: uniqueId('snap'), look, ...options })
   }
 
   /** The picture shown right now as a PNG about `size` pixels wide; pixel art keeps square pixels. */

@@ -102,6 +102,17 @@ describe('codec', () => {
 })
 
 describe('markup', () => {
+  it('paints each colour with its own gradient and wraps the body in the paint filter', () => {
+    const character = generateCharacter(7)
+    const svg = sceneMarkup(character, restingScene(character), { id: 'p', look: 'paint' })
+    expect(svg).toContain('<filter id="p-paint"')
+    expect(svg).toContain('<g filter="url(#p-paint)">')
+    expect(svg).toContain('fill="url(#p-g0)"')
+    expect(svg).toContain('fill="url(#p-eyes)"')
+    expect(svg).not.toContain(`fill="${character.colors.body}"`)
+    for (const match of svg.matchAll(/url\(#(p-g\d+)\)/g)) expect(svg).toContain(`id="${match[1]}"`)
+  })
+
   it('draws a standalone svg', () => {
     const character = generateCharacter(7)
     const svg = sceneMarkup(character, restingScene(character), { id: 't', size: 512, background: '#ffffff' })

@@ -25,6 +25,10 @@ Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'
   échantillons parmi celles du personnage (aucune couleur de bord inventée), avec un contour d'1 px
   optionnel, un ombrage façon pixel art (reflet chaud en haut à gauche, ombre froide en bas,
   yeux laissés à plat) et une cadence de sprite (8, 12 ou 24 i/s). Les copies PNG/SVG gardent des pixels nets.
+- **Peint à la main** : un rendu aquarelle / impressionniste (dans l'esprit de Skyward Sword) : volume
+  doux par forme (reflet chaud, ombre froide), bords qui tremblent comme au pinceau, pigment plus
+  sombre le long des bords, grain de pinceau et de papier, halo léger. Tout en filtres SVG, donc
+  identique à l'écran, dans le SVG copié et dans le PNG. Limité à 30 i/s.
 - Import / export `.avatar.json`, compatible avec les renderers `@bible-strong/avatar-web`,
   `avatar-react` et `avatar-react-native`.
 

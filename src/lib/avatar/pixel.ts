@@ -1,4 +1,7 @@
 import type { AvatarCharacter, CharacterScene } from '@bible-strong/avatar-core'
+import { darken, lightOf, rgbOf, shadeOf } from './colors'
+
+export { darken, lightOf, shadeOf }
 
 // Pixel art. The engine still draws smooth shapes; each frame is drawn on a tiny canvas, then
 // cleaned into real pixels: a pixel is either empty or exactly one of the character's colours
@@ -28,18 +31,6 @@ export const gridSize = (resolution: number) => Math.round(resolution * (1 + 2 *
 /** A grid of pixels: each cell an index into `colors`, or -1 when empty. */
 export type PixelGrid = { size: number; cells: Int16Array; colors: string[] }
 
-type Rgb = [number, number, number]
-const rgbOf = (hex: string): Rgb => {
-  const n = parseInt(hex.slice(1, 7), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-const hexOf = ([r, g, b]: Rgb) => `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`
-
-/** A darker shade of a colour: the outline that suits a body. */
-export const darken = (hex: string, amount = 0.55): string => {
-  const [r, g, b] = rgbOf(hex)
-  return hexOf([r, g, b].map(c => Math.round(c * (1 - amount))) as Rgb)
-}
 
 /** The colours a character may use, in a fixed order: body, eyes, then each part's own. */
 export const paletteOf = (character: Readonly<AvatarCharacter>) => {
@@ -110,18 +101,6 @@ export const snapSupersampled = (rgba: Uint8ClampedArray, size: number, factor: 
   return { size, cells, colors: [...palette] }
 }
 
-const mix = (hex: string, toward: string, amount: number) => {
-  const a = rgbOf(hex)
-  const b = rgbOf(toward)
-  return hexOf(a.map((c, i) => Math.round(c + (b[i] - c) * amount)) as Rgb)
-}
-
-// As pixel artists do, the light is warm and the shadow cool: shades move in hue, not only in
-// brightness, which keeps them from looking grey.
-const LIGHT = '#fff4d6'
-const SHADE = '#2b1d55'
-export const lightOf = (hex: string) => mix(hex, LIGHT, 0.32)
-export const shadeOf = (hex: string) => mix(hex, SHADE, 0.3)
 
 /**
  * Shades a grid with a light from the top left. In each area of one colour, a pixel whose

@@ -209,6 +209,7 @@
     <div class="render" role="group" aria-label="Rendu">
       <button aria-pressed={render.mode === 'vector'} onclick={() => (render.mode = 'vector')}>Lisse</button>
       <button aria-pressed={render.mode === 'pixel'} onclick={() => (render.mode = 'pixel')}>Pixel art</button>
+      <button aria-pressed={render.mode === 'paint'} onclick={() => (render.mode = 'paint')}>Peint</button>
       {#if render.mode === 'pixel'}
         <select aria-label="Résolution" bind:value={render.pixelSettings.resolution}>
           {#each pixelResolutions as resolution (resolution)}
@@ -238,7 +239,7 @@
       <span>Équipe partagée :</span>
       <div class="shared-avatars">
         {#each shared as member, index (index)}
-          <Avatar character={member} size={44} label={member.name} pixel={render.pixel} />
+          <Avatar character={member} size={44} label={member.name} pixel={render.pixel} look={render.look} />
         {/each}
       </div>
       <button class="primary" onclick={acceptShared}>Ajouter à mon équipe</button>
@@ -248,7 +249,7 @@
 
   {#if view === 'studio'}
     <main class="studio">
-      <section class="stage" style:--tint={tint}>
+      <section class="stage" class:painted={render.mode === 'paint'} style:--tint={tint}>
         <div class="stage-top">
           <div>
             <h1>{plain.name || 'Sans nom'}</h1>
@@ -262,7 +263,7 @@
 
         <div class="avatar-wrap">
           {#if valid.ok}
-            <Avatar bind:this={avatar} character={plain} state={playing} {face} {followPointer} pixel={render.pixel} size="min(360px, 70vw)" label={plain.name} />
+            <Avatar bind:this={avatar} character={plain} state={playing} {face} {followPointer} pixel={render.pixel} look={render.look} size="min(360px, 70vw)" label={plain.name} />
           {:else}
             <p class="problem">{valid.errors[0].path} : {valid.errors[0].message}</p>
           {/if}
@@ -484,6 +485,12 @@
     border: 1px solid var(--line);
     min-height: 640px;
     transition: background 400ms;
+  }
+  /* A sheet of watercolour paper behind the painted look. */
+  .stage.painted {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23p)'/%3E%3C/svg%3E"),
+      radial-gradient(ellipse at 50% 40%, #fffdf6 0%, var(--tint) 75%);
   }
   .stage-top {
     display: flex;

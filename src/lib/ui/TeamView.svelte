@@ -45,6 +45,7 @@
               size={150}
               label={member.character.name}
               pixel={render.pixel}
+              look={render.look}
             />
           </button>
           <div class="meta">
