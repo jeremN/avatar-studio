@@ -1,0 +1,591 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import {
+    faceNames,
+    gestureNames,
+    readCharacter,
+    stateGroups,
+    type AvatarCharacter,
+    type GestureName,
+  } from '@bible-strong/avatar-core'
+  import Avatar from '#lib/avatar/Avatar.svelte'
+  import { decodeCharacter, encodeCharacter, linkOf, parseLink } from '#lib/codec.js'
+  import { copyPng, copySvg, download, downloadCharacter, fileNameOf, svgToPng } from '#lib/exporting.js'
+  import { generateCharacter, generateTeam, randomSeed } from '#lib/random.js'
+  import { team } from '#lib/team.svelte.js'
+  import Inspector from '#lib/ui/Inspector.svelte'
+  import TeamView from '#lib/ui/TeamView.svelte'
+
+  const firstSeed = randomSeed()
+  let character = $state<AvatarCharacter>(generateCharacter(firstSeed))
+  /** The seed the character was drawn from, as long as it has not been edited since. */
+  let seed = $state<number | null>(firstSeed)
+  /** The team member being edited, if the character came from the team. */
+  let editingId = $state<string | null>(null)
+  let view = $state<'studio' | 'team'>('studio')
+  let shared = $state<AvatarCharacter[] | null>(null)
+
+  let playing = $state('idle')
+  let face = $state<string | null>(null)
+  let followPointer = $state(true)
+  let background = $state<'none' | 'white' | 'tint'>('none')
+  let avatar: Avatar | undefined = $state()
+
+  // A plain copy for the renderer: reading it here tracks every nested change.
+  const plain = $derived($state.snapshot(character) as AvatarCharacter)
+  const valid = $derived(readCharacter(plain))
+  const link = $derived(seed !== null ? linkOf({ kind: 'seed', seed }) : valid.ok ? linkOf({ kind: 'character', code: encodeCharacter(plain) }) : null)
+  const tint = $derived(`color-mix(in oklab, ${plain.colors.body} 16%, #fbfaf7)`)
+
+  const stateLabels: Record<string, string> = {
+    Lifecycle: 'Cycle de vie',
+    Reactions: 'Réactions',
+    Spinners: 'Chargements',
+    Product: 'Produit',
+    Showcase: 'Vitrine',
+  }
+  const quickStates = ['idle', 'thinking', 'happy', 'excited', 'celebrate', 'sleeping']
+  const gestureLabels: Record<GestureName, string> = { nod: 'Hocher', bounce: 'Sauter', spin: 'Tourner' }
+
+  // ---- toasts ----
+  let toast = $state<string | null>(null)
+  let toastTimer: ReturnType<typeof setTimeout>
+  const notify = (message: string) => {
+    toast = message
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => (toast = null), 2200)
+  }
+  const attempt = async (action: () => Promise<void> | void, done: string) => {
+    try {
+      await action()
+      notify(done)
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Échec')
+    }
+  }
+
+  // ---- character ----
+  const edited = () => {
+    seed = null
+  }
+  const surprise = () => {
+    const next = randomSeed()
+    character = generateCharacter(next)
+    seed = next
+    editingId = null
+    avatar?.poke('bounce')
+  }
+  const load = (next: AvatarCharacter, nextSeed: number | null = null, memberId: string | null = null) => {
+    character = structuredClone(next)
+    seed = nextSeed
+    editingId = memberId
+  }
+
+  // ---- address ----
+  const readAddress = () => {
+    const target = parseLink(location.hash)
+    if (!target) return
+    try {
+      if (target.kind === 'seed') load(generateCharacter(target.seed), target.seed)
+      else if (target.kind === 'character') load(decodeCharacter(target.code))
+      else {
+        shared = target.codes.map(decodeCharacter)
+        view = 'team'
+      }
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Lien illisible')
+    }
+  }
+  let lastWritten = ''
+  $effect(() => {
+    if (!link || view !== 'studio') return
+    const hash = `#${link}`
+    const timer = setTimeout(() => {
+      if (location.hash === hash) return
+      lastWritten = hash
+      history.replaceState(history.state, '', hash)
+    }, 250)
+    return () => clearTimeout(timer)
+  })
+
+  onMount(() => {
+    team.init()
+    readAddress()
+    const onHash = () => {
+      if (location.hash !== lastWritten) readAddress()
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  })
+
+  // ---- exports ----
+  const backgroundColor = () =>
+    background === 'white' ? '#ffffff' : background === 'tint' ? mixTint(plain.colors.body) : null
+  const mixTint = (hex: string) => {
+    // 16% of the body over a warm white, as on the stage.
+    const n = parseInt(hex.slice(1), 16)
+    const mix = (c: number, base: number) => Math.round(base + (c - base) * 0.16)
+    const [r, g, b] = [mix((n >> 16) & 255, 251), mix((n >> 8) & 255, 250), mix(n & 255, 247)]
+    return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`
+  }
+  const snapshot = (size?: number) => avatar?.snapshot({ background: backgroundColor(), size }) ?? ''
+  const shareUrl = (hash: string) => `${location.origin}${location.pathname}#${hash}`
+
+  const copyLink = () => attempt(() => navigator.clipboard.writeText(shareUrl(link ?? '')), 'Lien copié')
+  const copyImage = () => attempt(() => copyPng(snapshot(512), 512), 'PNG copié (512 px)')
+  const copyVector = () => attempt(() => copySvg(snapshot(512)), 'SVG copié')
+  const downloadPng = () =>
+    attempt(async () => download(`${fileNameOf(plain)}.png`, await svgToPng(snapshot(1024), 1024)), 'PNG téléchargé')
+
+  let fileInput = $state<HTMLInputElement>()
+  const importFile = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const read = readCharacter(JSON.parse(await file.text()))
+      if (!read.ok) throw new Error(`${read.errors[0].path} ${read.errors[0].message}`)
+      load(read.value as AvatarCharacter)
+      notify('Personnage importé')
+    } catch (error) {
+      notify(`Fichier refusé : ${error instanceof Error ? error.message : ''}`)
+    }
+  }
+
+  // ---- team ----
+  const saveToTeam = () => {
+    if (!valid.ok) return
+    if (editingId && team.members.some(m => m.id === editingId)) {
+      team.update(editingId, plain, seed)
+      notify('Équipe mise à jour')
+    } else {
+      editingId = team.add(plain, seed)
+      notify('Ajouté à l’équipe')
+    }
+    avatar?.poke('nod')
+  }
+  const openMember = (id: string) => {
+    const member = team.members.find(m => m.id === id)
+    if (!member) return
+    load($state.snapshot(member.character) as AvatarCharacter, member.seed, id)
+    view = 'studio'
+  }
+  const generateTeamNow = () => {
+    if (team.members.length && !confirm('Remplacer l’équipe actuelle par une nouvelle ?')) return
+    team.replace(generateTeam(randomSeed(), 4))
+    notify('Nouvelle équipe')
+  }
+  const shareTeam = () =>
+    attempt(
+      () =>
+        navigator.clipboard.writeText(
+          shareUrl(linkOf({ kind: 'team', codes: team.members.map(m => encodeCharacter($state.snapshot(m.character) as AvatarCharacter)) }))
+        ),
+      'Lien d’équipe copié'
+    )
+  const exportTeam = () =>
+    download('equipe.avatars.json', JSON.stringify(team.members.map(m => m.character), null, 2) + '\n')
+  const acceptShared = () => {
+    for (const member of shared ?? []) team.add(member)
+    notify(`${shared?.length ?? 0} personnages ajoutés`)
+    shared = null
+    history.replaceState(history.state, '', location.pathname)
+  }
+</script>
+
+<svelte:head>
+  <title>{plain.name ? `${plain.name} · ` : ''}Avatar Studio</title>
+</svelte:head>
+
+<div class="app">
+  <header class="bar">
+    <div class="brand">
+      <span class="logo" style:background={plain.colors.body}></span>
+      Avatar Studio
+    </div>
+    <nav>
+      <button aria-pressed={view === 'studio'} onclick={() => (view = 'studio')}>Atelier</button>
+      <button aria-pressed={view === 'team'} onclick={() => (view = 'team')}>
+        Équipe <span class="count">{team.members.length}</span>
+      </button>
+    </nav>
+  </header>
+
+  {#if shared}
+    <div class="shared">
+      <span>Équipe partagée :</span>
+      <div class="shared-avatars">
+        {#each shared as member, index (index)}
+          <Avatar character={member} size={44} label={member.name} />
+        {/each}
+      </div>
+      <button class="primary" onclick={acceptShared}>Ajouter à mon équipe</button>
+      <button onclick={() => (shared = null)}>Ignorer</button>
+    </div>
+  {/if}
+
+  {#if view === 'studio'}
+    <main class="studio">
+      <section class="stage" style:--tint={tint}>
+        <div class="stage-top">
+          <div>
+            <h1>{plain.name || 'Sans nom'}</h1>
+            <p class="tag">
+              {#if seed !== null}tirage #{seed.toString(36)}{:else}modifié{/if}
+              {#if editingId}· dans l'équipe{/if}
+            </p>
+          </div>
+          <button class="surprise" onclick={surprise}>🎲 Surprends-moi</button>
+        </div>
+
+        <div class="avatar-wrap">
+          {#if valid.ok}
+            <Avatar bind:this={avatar} character={plain} state={playing} {face} {followPointer} size="min(360px, 70vw)" label={plain.name} />
+          {:else}
+            <p class="problem">{valid.errors[0].path} : {valid.errors[0].message}</p>
+          {/if}
+        </div>
+
+        <div class="toolbar">
+          <button class="primary" onclick={saveToTeam} disabled={!valid.ok}>
+            {editingId ? 'Mettre à jour dans l’équipe' : '+ Ajouter à l’équipe'}
+          </button>
+          <button onclick={copyLink} disabled={!link}>Copier le lien</button>
+          <button onclick={copyImage} disabled={!valid.ok}>Copier PNG</button>
+          <button onclick={copyVector} disabled={!valid.ok}>Copier SVG</button>
+          <details class="more">
+            <summary>Plus</summary>
+            <div class="menu">
+              <button onclick={downloadPng}>Télécharger PNG (1024 px)</button>
+              <button onclick={() => downloadCharacter(plain)}>Télécharger .avatar.json</button>
+              <button onclick={() => fileInput?.click()}>Importer un .avatar.json</button>
+              <label>
+                Fond des images
+                <select bind:value={background}>
+                  <option value="none">Transparent</option>
+                  <option value="white">Blanc</option>
+                  <option value="tint">Teinte du personnage</option>
+                </select>
+              </label>
+            </div>
+          </details>
+          <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={e => importFile(e.currentTarget.files?.[0])} />
+        </div>
+
+        <div class="player">
+          <div class="quick">
+            {#each quickStates as name (name)}
+              <button aria-pressed={playing === name} onclick={() => (playing = name)}>{name}</button>
+            {/each}
+            <select aria-label="Tous les états" value={playing} onchange={e => (playing = e.currentTarget.value)}>
+              {#each stateGroups as group (group.label)}
+                <optgroup label={stateLabels[group.label] ?? group.label}>
+                  {#each group.states as name (name)}
+                    <option value={name}>{name}</option>
+                  {/each}
+                </optgroup>
+              {/each}
+            </select>
+          </div>
+          <div class="quick">
+            <select aria-label="Visage" value={face ?? ''} onchange={e => (face = e.currentTarget.value || null)}>
+              <option value="">Visage : selon l'état</option>
+              {#each faceNames as name (name)}
+                <option value={name}>Visage : {name}</option>
+              {/each}
+            </select>
+            {#each gestureNames as gesture (gesture)}
+              <button onclick={() => avatar?.poke(gesture)}>{gestureLabels[gesture]}</button>
+            {/each}
+            <label class="toggle"><input type="checkbox" bind:checked={followPointer} /> Suit la souris</label>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <Inspector bind:character onedit={edited} />
+      </aside>
+    </main>
+  {:else}
+    <main class="team-main">
+      <TeamView onopen={openMember} ongenerate={generateTeamNow} onshare={shareTeam} onexport={exportTeam} />
+    </main>
+  {/if}
+
+  {#if toast}
+    <div class="toast" role="status">{toast}</div>
+  {/if}
+</div>
+
+<style>
+  :global(:root) {
+    --ink: #1d2230;
+    --muted: #6b7180;
+    --line: #e4e1da;
+    --bg: #f4f2ee;
+    --surface: #ffffff;
+    --field: #fbfaf8;
+    color-scheme: light;
+  }
+  :global(*, *::before, *::after) {
+    box-sizing: border-box;
+  }
+  :global(body) {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  :global(button) {
+    color: inherit;
+  }
+  .app {
+    min-height: 100dvh;
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.25rem;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .logo {
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    transition: background 300ms;
+  }
+  nav {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  nav button {
+    font: inherit;
+    font-size: 0.88rem;
+    padding: 0.4rem 0.9rem;
+    border: none;
+    border-radius: 9px;
+    background: none;
+    cursor: pointer;
+  }
+  nav button[aria-pressed='true'] {
+    background: var(--ink);
+    color: white;
+  }
+  .count {
+    display: inline-block;
+    min-width: 1.2rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, currentColor 18%, transparent);
+    font-size: 0.75rem;
+  }
+  .shared {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 1.25rem 0.75rem;
+    padding: 0.6rem 1rem;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 0.88rem;
+  }
+  .shared-avatars {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .studio {
+    display: grid;
+    grid-template-columns: 1fr 400px;
+    gap: 1rem;
+    padding: 0 1.25rem 1.25rem;
+    min-height: 0;
+  }
+  .stage {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-radius: 24px;
+    background: radial-gradient(ellipse at 50% 45%, #ffffff 0%, var(--tint) 70%);
+    border: 1px solid var(--line);
+    min-height: 640px;
+    transition: background 400ms;
+  }
+  .stage-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    letter-spacing: -0.03em;
+  }
+  .tag {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .avatar-wrap {
+    display: grid;
+    place-items: center;
+    padding: 1.5rem 0;
+  }
+  .problem {
+    color: #b3261e;
+    font-size: 0.9rem;
+  }
+  .toolbar,
+  .quick {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .player {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
+  }
+  button,
+  summary,
+  select {
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .quick button {
+    font-size: 0.8rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+  }
+  .quick button[aria-pressed='true'] {
+    background: var(--ink);
+    color: white;
+    border-color: var(--ink);
+  }
+  .primary {
+    background: var(--ink);
+    color: white;
+    border-color: var(--ink);
+  }
+  .surprise {
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 0.6rem 1rem;
+    border-radius: 12px;
+    background: var(--ink);
+    color: white;
+    border-color: var(--ink);
+    box-shadow: 0 6px 20px -8px color-mix(in oklab, var(--ink) 60%, transparent);
+  }
+  .surprise:active {
+    transform: scale(0.97);
+  }
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .more {
+    position: relative;
+  }
+  summary {
+    list-style: none;
+  }
+  .menu {
+    position: absolute;
+    z-index: 5;
+    bottom: calc(100% + 0.4rem);
+    right: 0;
+    display: grid;
+    gap: 0.3rem;
+    width: 15rem;
+    padding: 0.5rem;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.25);
+  }
+  .menu button {
+    text-align: left;
+    border-color: transparent;
+  }
+  .menu button:hover {
+    background: var(--field);
+  }
+  .menu label {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .panel {
+    padding: 0 1.1rem;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    overflow: auto;
+    max-height: calc(100dvh - 5rem);
+  }
+  .team-main {
+    padding: 0 1.25rem 1.25rem;
+  }
+  .team-main :global(.team) {
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .toast {
+    position: fixed;
+    bottom: 1.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.6rem 1rem;
+    border-radius: 12px;
+    background: var(--ink);
+    color: white;
+    font-size: 0.88rem;
+    box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.4);
+  }
+  @media (max-width: 900px) {
+    .studio {
+      grid-template-columns: 1fr;
+    }
+    .panel {
+      max-height: none;
+    }
+    .stage {
+      min-height: 0;
+    }
+  }
+</style>

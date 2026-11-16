@@ -1,0 +1,46 @@
+# Avatar Studio
+
+Studio pour créer des personnages animés procéduraux, en SvelteKit / Svelte 5.
+
+Le moteur (géométrie pseudo‑3D, catalogue d'états, clips, visages, gestes) vient de
+[`@bible-strong/avatar-core`](https://www.npmjs.com/package/@bible-strong/avatar-core), sous licence MIT.
+Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'est repris.
+
+## Ce qu'on peut faire
+
+- **Surprends-moi** : un personnage tiré au hasard d'un clic. Le tirage dépend d'une graine, donc le lien
+  `#s=<graine>` suffit à le retrouver.
+- **Liens courts** : un personnage modifié est compacté en binaire (entiers variables + base64url) dans
+  `#c=…` (quelques dizaines à quelques centaines de caractères, au lieu du JSON complet).
+- **Copier PNG / SVG** dans le presse‑papiers (fond transparent, blanc ou teinté), télécharger un PNG
+  1024 px.
+- **Équipe** : des personnages gardés dans le navigateur, affichés côte à côte, partageables en un seul
+  lien `#t=…`, exportables en JSON. « Générer une équipe » tire une famille cohérente (même forme,
+  palettes voisines).
+- Éditeur : forme du corps, couleurs et palettes, parties (oreilles, antenne, pieds, rayons… ou forme
+  libre, avec duplication en miroir), yeux, nez, bouche, contour, perspective.
+- Lecteur : tous les états du catalogue (`idle`, `thinking`, `happy`…), visages, gestes, suivi de la souris.
+- Import / export `.avatar.json`, compatible avec les renderers `@bible-strong/avatar-web`,
+  `avatar-react` et `avatar-react-native`.
+
+## Développement
+
+```sh
+pnpm install
+pnpm dev        # http://localhost:5173
+pnpm test       # Vitest : générateur, codec des liens, rendu SVG
+pnpm check      # svelte-check
+pnpm build      # site statique dans build/
+```
+
+## Organisation
+
+| Fichier                         | Rôle                                                                  |
+| ------------------------------- | --------------------------------------------------------------------- |
+| `src/lib/avatar/markup.ts`      | Une scène du moteur → SVG (utilisé par l'affichage et les exports)    |
+| `src/lib/avatar/Avatar.svelte`  | Avatar animé : boucle du moteur, état, visage, gestes, regard         |
+| `src/lib/random.ts`             | Tirage d'un personnage / d'une équipe à partir d'une graine           |
+| `src/lib/codec.ts`              | Liens courts : encodage binaire d'un personnage et lecture de l'URL   |
+| `src/lib/exporting.ts`          | Presse‑papiers (PNG, SVG) et fichiers                                 |
+| `src/lib/team.svelte.ts`        | L'équipe, gardée dans `localStorage`                                  |
+| `src/lib/ui/*`                  | Inspecteur, champs de forme, vue Équipe                               |
