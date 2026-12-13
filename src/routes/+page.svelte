@@ -731,8 +731,27 @@
     box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.4);
   }
   @media (max-width: 900px) {
+    .app,
     .studio {
-      grid-template-columns: 1fr;
+      /* A wide render toolbar must not determine the width of the page. */
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bar,
+    .render,
+    .stage-top {
+      flex-wrap: wrap;
+    }
+    .bar,
+    .stage-top {
+      gap: 0.5rem;
+    }
+    .render {
+      margin: 0;
+      min-width: 0;
+      max-width: 100%;
+    }
+    nav {
+      margin-inline-start: auto;
     }
     .panel {
       max-height: none;
