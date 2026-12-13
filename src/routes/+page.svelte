@@ -122,6 +122,32 @@
   })
 
   // ---- exports ----
+  let animationDialog = $state<HTMLDialogElement>()
+  let exportFps = $state(12)
+  let scale = $state(1)
+  let loopMode = $state<'pingpong' | 'forward'>('pingpong')
+  let rendering = $state(false)
+  let exportError = $state('')
+  type AnimationModule = typeof import('#lib/avatar/animation/index.js')
+  let files = $state.raw<Awaited<ReturnType<AnimationModule['exportAnimation']>>>()
+
+  async function generateAnimation() {
+    if (rendering || !render.pixel || !valid.ok) return
+    rendering = true
+    files = undefined
+    exportError = ''
+    try {
+      const { exportAnimation } = await import('#lib/avatar/animation/index.js')
+      files = await exportAnimation(plain, {
+        pixel: { ...render.pixel }, state: playing, face, fps: exportFps, scale, mode: loopMode
+      })
+    } catch (error) {
+      exportError = error instanceof Error ? error.message : 'Export impossible'
+    } finally {
+      rendering = false
+    }
+  }
+
   const backgroundColor = () =>
     background === 'white' ? '#ffffff' : background === 'tint' ? mixTint(plain.colors.body) : null
   const mixTint = (hex: string) => {
@@ -279,6 +305,15 @@
           <details class="more">
             <summary>Plus</summary>
             <div class="menu">
+              {#if render.pixel}
+                <button disabled={!valid.ok || rendering} onclick={event => {
+                  event.currentTarget.closest('details')?.removeAttribute('open')
+                  exportFps = render.pixelSettings.fps || 12
+                  files = undefined
+                  exportError = ''
+                  animationDialog?.showModal()
+                }}>Exporter l’animation…</button>
+              {/if}
               <button onclick={downloadPng}>Télécharger PNG (1024 px)</button>
               <button onclick={() => downloadCharacter(plain)}>Télécharger .avatar.json</button>
               <button onclick={() => fileInput?.click()}>Importer un .avatar.json</button>
@@ -292,6 +327,44 @@
               </label>
             </div>
           </details>
+          <dialog bind:this={animationDialog} aria-labelledby="animation-title" onclose={() => (files = undefined)}>
+            <h2 id="animation-title">Exporter l’animation</h2>
+            <p>{playing} · 2 secondes · fond transparent</p>
+            <fieldset disabled={rendering} onchange={() => (files = undefined)}>
+              <label>Cadence
+                <select bind:value={exportFps}>
+                  {#each [8, 12, 16, 24, 30] as rate}
+                    <option value={rate}>{rate} i/s</option>
+                  {/each}
+                </select>
+              </label>
+              <label>Boucle
+                <select bind:value={loopMode}>
+                  <option value="pingpong">Aller-retour</option>
+                  <option value="forward">Lecture avant</option>
+                </select>
+              </label>
+              <label>Échelle
+                <select bind:value={scale}>
+                  {#each [1, 2, 3, 4] as factor}
+                    <option value={factor}>×{factor}</option>
+                  {/each}
+                </select>
+              </label>
+            </fieldset>
+            {#if exportError}<p role="alert">{exportError}</p>{/if}
+            <div class="animation-actions">
+              {#if files}
+                {@const result = files}
+                <button onclick={() => download(result.name + '.gif', result.gif)}>GIF animé</button>
+                <button onclick={() => download(result.name + '.png', result.png)}>Planche PNG</button>
+                <button onclick={() => download(result.name + '.json', result.json)}>Atlas JSON</button>
+              {:else}
+                <button disabled={rendering} onclick={generateAnimation}>{rendering ? 'Génération…' : 'Générer'}</button>
+              {/if}
+              <button onclick={() => animationDialog?.close()}>Fermer</button>
+            </div>
+          </dialog>
           <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={e => importFile(e.currentTarget.files?.[0])} />
         </div>
 
@@ -581,6 +654,20 @@
     font-size: 0.82rem;
     color: var(--muted);
   }
+  dialog {
+    width: min(25rem, 90vw);
+    background: var(--surface);
+    color: inherit;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 1.25rem;
+    white-space: normal;
+  }
+  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+  dialog h2 { margin: 0; font-size: 1.2rem; }
+  dialog fieldset { display: grid; gap: .75rem; border: 0; padding: 0; margin: 1rem 0; }
+  dialog label { display: flex; align-items: center; justify-content: space-between; }
+  .animation-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
   .more {
     position: relative;
   }
