@@ -42,6 +42,17 @@ pnpm check      # svelte-check
 pnpm build      # site statique dans build/
 ```
 
+## Déployer sur GitHub Pages
+
+1. Dans **Settings → Pages**, sous **Build and deployment**, choisir **GitHub Actions**.
+2. Une fois le workflow sur la branche par défaut, ouvrir **Actions → Deploy Avatar Studio to GitHub Pages → Run workflow** sur cette branche.
+3. Le job de déploiement affiche l’URL. Sans domaine personnalisé, ce sera `https://jeremn.github.io/avatar-studio/`.
+
+Le déploiement est manuel. Le workflow adapte les chemins d’accès à l’URL Pages, sans changer l’URL de développement
+locale. Seul le dossier statique `build/` est envoyé à Pages. Le dépôt peut rester privé avec un abonnement GitHub
+compatible (GitHub Pro pour un compte personnel), mais **le site et ses fichiers compilés sont publics**.
+Voir la [documentation GitHub Pages](https://docs.github.com/fr/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+
 ## Organisation
 
 | Fichier                         | Rôle                                                                  |
