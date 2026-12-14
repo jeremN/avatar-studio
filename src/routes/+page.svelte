@@ -14,7 +14,9 @@
   import { generateCharacter, generateTeam, randomSeed } from '#lib/random.js'
   import { team } from '#lib/team.svelte.js'
   import { render } from '#lib/render.svelte.js'
-  import { pixelResolutions } from '#lib/avatar/pixel.js'
+  import { sceneMarkup, uniqueId } from '#lib/avatar/markup.js'
+  import { gridToSvg, pixelate, pixelResolutions } from '#lib/avatar/pixel.js'
+  import { characterPresets, presetScene, type CharacterPreset } from '#lib/presets.js'
   import Inspector from '#lib/ui/Inspector.svelte'
   import TeamView from '#lib/ui/TeamView.svelte'
 
@@ -66,18 +68,69 @@
     }
   }
 
+  // ---- petits persos ----
+  type RenderMode = typeof render.mode
+  const galleryModes: { value: RenderMode; label: string }[] = [
+    { value: 'vector', label: 'Lisse' },
+    { value: 'pixel', label: 'Pixel art' },
+    { value: 'paint', label: 'Peint' },
+  ]
+  let galleryDialog = $state<HTMLDialogElement>()
+  let galleryOpen = $state(false)
+  let galleryMode = $state<RenderMode>('vector')
+  let previousDraft = $state.raw<{
+    character: AvatarCharacter
+    seed: number | null
+    editingId: string | null
+    playing: string
+    face: string | null
+    mode: RenderMode
+  } | null>(null)
+  // Six stills, composed using the real renderer only when the gallery is visible.
+  const gallery = $derived.by(() => galleryOpen ? characterPresets.map(preset => {
+    const scene = presetScene(preset.character)
+    const image = galleryMode === 'pixel'
+      ? gridToSvg(pixelate(preset.character, scene, render.pixelSettings))
+      : sceneMarkup(preset.character, scene, { id: uniqueId('preset'), look: galleryMode === 'paint' ? 'paint' : 'smooth' })
+    return { preset, image }
+  }) : [])
+  const showGallery = () => {
+    galleryMode = render.mode
+    galleryOpen = true
+    galleryDialog?.showModal()
+  }
+  const choosePreset = (preset: CharacterPreset) => {
+    const before = { character: plain, seed, editingId, playing, face, mode: render.mode }
+    load(preset.character)
+    previousDraft = before
+    playing = 'idle'
+    face = null
+    render.mode = galleryMode
+    galleryDialog?.close()
+  }
+  const restoreDraft = () => {
+    if (!previousDraft) return
+    const saved = previousDraft
+    load(saved.character, saved.seed, saved.editingId)
+    playing = saved.playing
+    face = saved.face
+    render.mode = saved.mode
+  }
+
   // ---- character ----
   const edited = () => {
     seed = null
   }
   const surprise = () => {
     const next = randomSeed()
+    previousDraft = null
     character = generateCharacter(next)
     seed = next
     editingId = null
     avatar?.poke('bounce')
   }
   const load = (next: AvatarCharacter, nextSeed: number | null = null, memberId: string | null = null) => {
+    previousDraft = null
     character = structuredClone(next)
     seed = nextSeed
     editingId = memberId
@@ -284,7 +337,15 @@
               {#if editingId}· dans l'équipe{/if}
             </p>
           </div>
-          <button class="surprise" onclick={surprise}>🎲 Surprends-moi</button>
+          <div class="stage-tools">
+            <button type="button" class="preset-trigger" aria-haspopup="dialog" onclick={showGallery}>Petits persos</button>
+            <button class="surprise" onclick={surprise}>🎲 Surprends-moi</button>
+          </div>
+          {#if previousDraft}
+            <div class="preset-undo">
+              <button type="button" onclick={restoreDraft}>Revenir au perso précédent</button>
+            </div>
+          {/if}
         </div>
 
         <div class="avatar-wrap">
@@ -407,6 +468,35 @@
       <TeamView onopen={openMember} ongenerate={generateTeamNow} onshare={shareTeam} onexport={exportTeam} />
     </main>
   {/if}
+
+  <dialog class="preset-dialog" bind:this={galleryDialog} aria-labelledby="gallery-title" aria-describedby="gallery-description" onclose={() => (galleryOpen = false)}>
+    <div class="preset-head">
+      <div>
+        <h2 id="gallery-title">Petits persos</h2>
+        <p id="gallery-description">Six modèles à personnaliser dans l’atelier.</p>
+      </div>
+      <button type="button" onclick={() => galleryDialog?.close()}>Fermer</button>
+    </div>
+    <div class="preset-modes" role="group" aria-label="Rendu des modèles">
+      {#each galleryModes as { value, label } (value)}
+        <button type="button" aria-pressed={galleryMode === value} onclick={() => (galleryMode = value)}>{label}</button>
+      {/each}
+    </div>
+    <div class="preset-grid">
+      {#each gallery as { preset, image } (preset.id)}
+        <button
+          type="button"
+          class="preset-card"
+          style:--swatch={preset.character.colors.body}
+          onclick={() => choosePreset(preset)}
+        >
+          <span class="preset-art" aria-hidden="true">{@html image}</span>
+          <strong>{preset.character.name}</strong>
+          <span class="preset-detail">{preset.description}</span>
+        </button>
+      {/each}
+    </div>
+  </dialog>
 
   {#if toast}
     <div class="toast" role="status">{toast}</div>
@@ -569,6 +659,8 @@
     display: flex;
     justify-content: space-between;
     align-items: start;
+    flex-wrap: wrap;
+    gap: .5rem;
   }
   h1 {
     margin: 0;
@@ -668,6 +760,60 @@
   dialog fieldset { display: grid; gap: .75rem; border: 0; padding: 0; margin: 1rem 0; }
   dialog label { display: flex; align-items: center; justify-content: space-between; }
   .animation-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .stage-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+  .preset-trigger {
+    color: #355063;
+    background: #eaf3f3;
+    border-color: #b7d4d7;
+    font-weight: 650;
+    padding: .6rem .8rem;
+  }
+  .preset-undo { flex-basis: 100%; }
+  .preset-undo button { color: var(--muted); font-size: .75rem; }
+  .preset-dialog {
+    width: min(41rem, calc(100% - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    padding: clamp(.85rem, 3vw, 1.25rem);
+    overflow: auto;
+  }
+  .preset-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: .5rem;
+  }
+  .preset-head p { margin: .25rem 0 0; color: var(--muted); font-size: .86rem; }
+  .preset-modes { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .85rem; }
+  .preset-modes button[aria-pressed='true'] { background: var(--ink); color: white; }
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .55rem;
+  }
+  .preset-card {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: .25rem;
+    min-width: 0;
+    padding: .45rem;
+    text-align: left;
+    background: var(--field);
+    border-radius: 12px;
+  }
+  .preset-card:hover { border-color: color-mix(in oklab, var(--swatch) 40%, var(--ink)); }
+  .preset-card:focus-visible { outline: 2px solid #405c7b; outline-offset: 2px; }
+  .preset-art {
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: radial-gradient(ellipse at 50% 30%, #fff, color-mix(in oklab, var(--swatch) 23%, #f9f8f2));
+  }
+  .preset-art :global(svg) { display: block; width: min(100%, 7.5rem); height: auto; }
+  .preset-detail { color: var(--muted); font-size: .75rem; }
+  @media (max-width: 540px) {
+    .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   .more {
     position: relative;
   }
@@ -731,8 +877,25 @@
     box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.4);
   }
   @media (max-width: 900px) {
+    .app,
     .studio {
-      grid-template-columns: 1fr;
+      /* A wide render toolbar must not determine the width of the page. */
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bar,
+    .render {
+      flex-wrap: wrap;
+    }
+    .bar {
+      gap: 0.5rem;
+    }
+    .render {
+      margin: 0;
+      min-width: 0;
+      max-width: 100%;
+    }
+    nav {
+      margin-inline-start: auto;
     }
     .panel {
       max-height: none;
