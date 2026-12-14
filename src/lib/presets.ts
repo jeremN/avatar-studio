@@ -159,6 +159,34 @@ export const characterPresets: readonly CharacterPreset[] = [
       face: face(1.07, 1.03, .94, -.17, 47),
     },
   },
+  {
+    id: 'zephyr',
+    description: 'Ballon pervenche, reflet doux et ruban pêche',
+    character: {
+      name: 'Zéphyr',
+      body: {
+        primary: oval(190, 211, 170),
+        nodes: [
+          // The knot and curled tip form the silhouette even in one colour.
+          part(oval(18, 30, 21), [6, 105, -3], '#686ad1', -17),
+          part(oval(27, 16, 15), [-4, 116, 0], '#ffb08f', -18),
+          part(oval(29, 17, 15), [22, 118, 1], '#ffb08f', 22),
+          part(oval(13, 30, 11), [4, 132, -3], '#ed887d', 29),
+          part(oval(11, 28, 10), [20, 133, -2], '#f39b87', -26),
+          part(oval(14, 14, 15), [9, 118, 8], '#ffc6a5'),
+          // Highlights and blush are editable parts, not a pasted image.
+          part(oval(37, 10, 12), [-43, -65, 58], '#cdd2ff', -33),
+          part(oval(13, 9, 10), [-21, -77, 62], '#e8e8ff', -19),
+          ...mirror(part(oval(22, 12, 12), [58, 25, 68], '#d7a2dc', -5)),
+        ],
+      },
+      colors: { body: '#7b80e4', eyes: '#282955' },
+      face: {
+        ...face(1.18, .99, 1.06, -.15, 58),
+        mouth: { enabled: true, shape: 'curve', curve: 58, width: 23, height: 7, x: -2, y: 29, angle: -7 },
+      },
+    },
+  },
 ]
 
 /** Compare the designs at the same scale and angle, without random idle turns. */

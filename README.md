@@ -8,7 +8,7 @@ Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'
 
 ## Ce qu'on peut faire
 
-- **Petits persos** : six modèles originaux à ouvrir dans l’atelier, avec aperçu lisse, pixel art ou peint.
+- **Petits persos** : sept modèles originaux à ouvrir dans l’atelier, avec aperçu lisse, pixel art ou peint.
   Les modèles restent modifiables, partageables et exportables comme les autres personnages.
 - **Surprends-moi** : un personnage tiré au hasard d'un clic. Le tirage dépend d'une graine, donc le lien
   `#s=<graine>` suffit à le retrouver.
