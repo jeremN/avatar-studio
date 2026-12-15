@@ -62,7 +62,11 @@
   const scene = () => renderCharacterFrame(character, engineFrame(engine))
   const draw = () => {
     if (pixel) drawPixels()
-    else content = sceneContent(character, scene(), id, look)
+    else {
+      const frame = engineFrame(engine)
+      content = sceneContent(character, renderCharacterFrame(character, frame), id, look, frame,
+        typeof size === 'number' && size < 60 ? .2 : typeof size === 'number' && size < 200 ? .42 : 1)
+    }
   }
   const drawPixels = () => {
     if (!pixel || !canvas) return
@@ -125,10 +129,11 @@
       last = now
       // At a low frame rate the motion steps like a sprite's; the engine still runs smoothly.
       sinceDrawn += step
-      // The painted look runs its filter on every frame: 30 a second is plenty for it.
-      const every = pixel?.fps ? 1 / pixel.fps : !pixel && look === 'paint' ? 1 / 30 : 0
+      // Cap the heavier paint and fur looks without slowing the underlying pose engine.
+      const every = pixel?.fps ? 1 / pixel.fps : look === 'fur' ? 1 / 24 : look === 'paint' ? 1 / 30 : 0
       if (sinceDrawn >= every) {
-        sinceDrawn = every ? sinceDrawn % every : 0
+        // The initial draw is immediate, but Infinity modulo the interval would poison the clock.
+        sinceDrawn = every && Number.isFinite(sinceDrawn) ? sinceDrawn % every : 0
         draw()
       }
       if (visible && !reduced) request = requestAnimationFrame(tick)
@@ -159,7 +164,8 @@
   /** The picture shown right now, as a standalone SVG document. */
   export function snapshot(options: { background?: string | null; size?: number } = {}) {
     if (pixel) return gridToSvg(pixelate(character, scene(), pixel), options)
-    return sceneMarkup(character, scene(), { id: uniqueId('snap'), look, ...options })
+    const frame = engineFrame(engine)
+    return sceneMarkup(character, renderCharacterFrame(character, frame), { id: uniqueId('snap'), look, frame, ...options })
   }
 
   /** The picture shown right now as a PNG about `size` pixels wide; pixel art keeps square pixels. */

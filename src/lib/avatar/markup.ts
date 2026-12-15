@@ -9,6 +9,7 @@ import {
   type CharacterScene,
 } from '@bible-strong/avatar-core'
 import { lightOf, mix, shadeOf } from './colors'
+import { projectFur, type FurFrame } from './fur'
 
 // One picture of a character, as a string of SVG. The live avatar, the gallery and the exports all
 // draw through it, so what you copy is exactly what you see.
@@ -26,7 +27,7 @@ const path = (d: string, attrs: Record<string, string | number | undefined> = {}
 }
 
 /** How a scene is drawn: flat shapes, or painted by hand. */
-export type Look = 'smooth' | 'paint'
+export type Look = 'smooth' | 'paint' | 'fur'
 
 /**
  * The painted look, after the watercolour, impressionist style of games such as Skyward Sword:
@@ -90,6 +91,8 @@ export type MarkupOptions = {
   /** Width and height written on the root element, for files. */
   size?: number
   look?: Look
+  frame?: FurFrame
+  furDensity?: number
 }
 
 /** The inner content of the SVG for a scene (everything inside `<svg>`). */
@@ -97,10 +100,30 @@ export const sceneContent = (
   character: Readonly<AvatarCharacter>,
   scene: CharacterScene,
   id: string,
-  look: Look = 'smooth'
+  look: Look = 'smooth',
+  frame?: FurFrame,
+  furDensity = 1,
 ) => {
   const { geometry, colors, bodyColors, transform, spinner } = scene
   const painted = look === 'paint'
+  const plush = look === 'fur'
+  const fibres = plush && frame && (scene.spinner?.round ?? 0) < .99 ? projectFur(character, frame, furDensity) : null
+  const plushGradients = new Map<string,string>()
+  const material = (color: string, soft: boolean) => {
+    if (!plush) return paint(color)
+    const key = (soft ? 'p' : 'h') + color.replace('#', '')
+    const ref = id + '-material-' + key
+    if (!plushGradients.has(key)) {
+      const stops = soft
+        ? [[0, mix(color,'#ffecce',.63)], [.38,mix(color,'#ffdec6',.20)], [.67,color], [1,mix(color,'#211624',.62)]]
+        : [[0,mix(color,'#fef5d0',.38)], [.24,mix(color,'#8e9ba8',.22)], [.50,mix(color,'#2d2736',.25)], [1,mix(color,'#100d17',.72)]]
+      plushGradients.set(key, `<radialGradient id="${ref}" cx=".48" cy=".45" r=".65" fx=".29" fy=".2">` +
+        stops.map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join('') + '</radialGradient>')
+    }
+    return `url(#${ref})`
+  }
+  const glowId = id+'-visor-glow'
+  const glow = plush ? `<filter id="${glowId}" x="-40%" y="-70%" width="180%" height="240%"><feGaussianBlur stdDeviation="3"/></filter>` : ''
   // In the painted look each colour is a gradient of its own.
   const colorsUsed: string[] = []
   const paint = (color: string) => {
@@ -143,27 +166,30 @@ export const sceneContent = (
       '</g>'
     : ''
 
+  const piece = (d: string, color: string, nodeID: string | null, clip?: string) => {
+    if (!plush) return path(d, { fill: paint(color), 'clip-path': clip })
+    const fur = nodeID ? fibres?.parts.get(nodeID) : undefined
+    const shape = path(d, { fill: material(color, !!fur) })
+    const drawn = shape + (fur?.svg ?? '')
+    return clip ? `<g clip-path="${clip}">${drawn}</g>` : drawn
+  }
   const back = geometry.backPaths
-    .map((d, index) => path(d, { fill: paint(bodyColors.back[index] ?? colors.body) }))
+    .map((d, index) => piece(d, bodyColors.back[index] ?? colors.body, geometry.backNodeIds[index]))
     .join('')
   const front = geometry.frontPaths
-    .map((d, index) =>
-      path(d, {
-        fill: paint(bodyColors.front[index] ?? colors.body),
-        'clip-path': geometry.frontClipPaths[index] ? `url(#${id}-front-${index})` : undefined,
-      })
-    )
+    .map((d, index) => piece(d, bodyColors.front[index] ?? colors.body, geometry.frontNodeIds[index],
+      geometry.frontClipPaths[index] ? `url(#${id}-front-${index})` : undefined))
     .join('')
 
+  const eyes = (geometry.leftVisible ? path(geometry.leftPath) : '') +
+    (geometry.rightVisible ? path(geometry.rightPath) : '')
   const face =
     `<g clip-path="url(#${id}-head)" fill="${painted ? `url(#${id}-eyes)` : colors.eyes}" opacity="${fading}">` +
-    (geometry.leftVisible ? path(geometry.leftPath) : '') +
-    (geometry.rightVisible ? path(geometry.rightPath) : '') +
-    path(geometry.nosePath) +
-    path(geometry.mouthPath) +
+    (plush && !fibres?.primary ? `<g opacity=".82" filter="url(#${glowId})">${eyes}</g>` : '') +
+    eyes + path(geometry.nosePath) + path(geometry.mouthPath) +
     '</g>'
 
-  const head = round >= 0.999 ? '' : path(geometry.headPath, { fill: paint(colors.body) })
+  const head = round >= 0.999 ? '' : path(geometry.headPath, { fill: material(colors.body, !!fibres?.primary) }) + (fibres?.primary?.svg ?? '')
   const disc = spinner && round > 0 ? path(spinner.disc, { fill: paint(colors.body), opacity: round }) : ''
 
   // The paint filter sits inside the moved group, so the strokes move with the body rather than
@@ -171,7 +197,7 @@ export const sceneContent = (
   const body =
     outlineGroup + `<g opacity="${fading}">${back}</g>` + head + face + `<g opacity="${fading}">${front}</g>` + disc
   return (
-    `<defs>${clips.join('')}${painted ? paintDefs(id, colorsUsed, colors.eyes) : ''}</defs>` +
+    `<defs>${clips.join('')}${[...plushGradients.values()].join('')}${glow}${painted ? paintDefs(id, colorsUsed, colors.eyes) : ''}</defs>` +
     marks +
     `<g transform="matrix(${transform.join(' ')})" opacity="${scene.opacity}">` +
     (painted ? `<g filter="url(#${id}-paint)">${body}</g>` : body) +
@@ -183,14 +209,14 @@ export const sceneContent = (
 export const sceneMarkup = (
   character: Readonly<AvatarCharacter>,
   scene: CharacterScene,
-  { id, background = null, size, look = 'smooth' }: MarkupOptions
+  { id, background = null, size, look = 'smooth', frame, furDensity }: MarkupOptions
 ) => {
   const dims = size ? ` width="${size}" height="${size}"` : ''
   const bg = background ? `<rect x="-150" y="-150" width="300" height="300" fill="${background}"/>` : ''
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 300 300"${dims} overflow="visible">` +
     bg +
-    sceneContent(character, scene, id, look) +
+    sceneContent(character, scene, id, look, frame, furDensity) +
     '</svg>'
   )
 }

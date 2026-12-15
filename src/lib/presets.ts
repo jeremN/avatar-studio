@@ -37,6 +37,87 @@ const face = (width: number, height: number, gap: number, shiftY: number, smile 
     perspective: 1,
   })
 
+type PlushBot = {
+  id: string
+  name: string
+  description: string
+  fur: Hex
+  shade: Hex
+  tuft: Hex
+  eyes: Hex
+  shell: [number, number, number]
+  ear: [number, number, number, number, number]
+  eyeSize: [number, number]
+  accent: 'crown' | 'side' | 'feet' | 'crest'
+}
+
+// The visor is the primary surface so the Studio's own eyes animate on it.
+// The plush hood is modelled behind it, using editable volumes, not a texture.
+const plushBot = ({
+  id, name, description, fur, shade, tuft, eyes, shell,
+  ear: [earX, earY, earW, earH, tilt], eyeSize, accent,
+}: PlushBot): CharacterPreset => {
+  const silhouette = {
+    crown: [
+      part(oval(53, 42, 30), [-31, -71, -47], fur, -29),
+      part(oval(34, 36, 27), [-51, -72, -45], tuft, -33),
+    ],
+    side: [
+      part(oval(55, 37, 32), [79, 45, -43], fur, -29),
+      part(oval(34, 24, 24), [92, 48, -40], tuft, -28),
+    ],
+    feet: mirror(part(oval(45, 28, 37), [58, 65, -44], shade, 11)),
+    crest: [
+      part(oval(44, 44, 35), [16, -69, -44], fur, 20),
+      part(oval(28, 31, 24), [32, -74, -42], tuft, 24),
+    ],
+  }[accent]
+  return {
+    id,
+    description,
+    character: {
+      name,
+      body: {
+        primary: box(119, 72, 50, .79),
+        nodes: [
+          ...mirror(part(oval(earW, earH, 42), [earX, earY, -61], shade, tilt)),
+          ...mirror(part(oval(earW - 13, earH - 12, 30), [earX + 2, earY - 2, -54], tuft, tilt)),
+          part(oval(...shell), [0, 3, -64], fur),
+          ...silhouette,
+          part(box(134, 83, 24, .81), [0, 0, -17], shade),
+          // A narrow offset highlight on the glass, above the animated eyes.
+          part(oval(34, 5, 6), [-23, -24, 24], '#566078', -8),
+        ],
+      },
+      colors: { body: '#262938', eyes },
+      face: { eyes: { width: eyeSize[0], height: eyeSize[1], gap: 1.07, shiftY: .06 }, perspective: 1 },
+    },
+  }
+}
+
+const plushBotPresets: readonly CharacterPreset[] = [
+  plushBot({
+    id: 'caramel', name: 'Caramel', description: 'Robot peluche rouille, petite mèche de côté',
+    fur: '#b87151', shade: '#75453c', tuft: '#d38f6a', eyes: '#ffe5ae',
+    shell: [213, 171, 106], ear: [83, -44, 58, 51, -19], eyeSize: [1.01, 1.13], accent: 'crown',
+  }),
+  plushBot({
+    id: 'sesame', name: 'Sésame', description: 'Robot peluche avoine, grandes oreilles douces',
+    fur: '#dfbd91', shade: '#987351', tuft: '#f0d7b4', eyes: '#fff1c8',
+    shell: [201, 168, 111], ear: [88, -45, 58, 62, -17], eyeSize: [1.13, 1.24], accent: 'side',
+  }),
+  plushBot({
+    id: 'mousse', name: 'Mousse', description: 'Robot peluche sauge, yeux mi-clos',
+    fur: '#8fa076', shade: '#55634a', tuft: '#b5c293', eyes: '#edffc6',
+    shell: [221, 152, 108], ear: [87, -30, 60, 39, -23], eyeSize: [1.34, .44], accent: 'feet',
+  }),
+  plushBot({
+    id: 'myosotis', name: 'Myosotis', description: 'Robot peluche bleu ardoise, houppette en crête',
+    fur: '#748bb4', shade: '#454e74', tuft: '#a6b5d5', eyes: '#e5f5ff',
+    shell: [202, 175, 103], ear: [81, -41, 54, 46, -16], eyeSize: [.91, 1.01], accent: 'crest',
+  }),
+]
+
 export const characterPresets: readonly CharacterPreset[] = [
   {
     id: 'bulle',
@@ -159,12 +240,14 @@ export const characterPresets: readonly CharacterPreset[] = [
       face: face(1.07, 1.03, .94, -.17, 47),
     },
   },
+  ...plushBotPresets,
 ]
 
 /** Compare the designs at the same scale and angle, without random idle turns. */
-export const presetScene = (character: AvatarCharacter) => {
+export const presetFrame = (character: AvatarCharacter) => {
   const engine = createAvatarEngine({ seed: seedOfName(character.name ?? 'avatar') })
   stopEngine(engine)
   setEnginePose(engine, { rotation: [0, -8, 0] })
-  return renderCharacterFrame(character, engineFrame(engine))
+  return engineFrame(engine)
 }
+export const presetScene = (character: AvatarCharacter) => renderCharacterFrame(character, presetFrame(character))
