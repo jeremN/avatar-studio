@@ -8,7 +8,7 @@ Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'
 
 ## Ce qu'on peut faire
 
-- **Petits persos** : dix modèles originaux, dont quatre robots peluche, à ouvrir dans l’atelier, avec aperçu lisse, pixel art ou peint.
+- **Petits persos** : dix modèles originaux, dont quatre robots peluche, à ouvrir dans l’atelier, avec aperçu lisse, pixel art, peint ou Peluche 3D. Le duvet procédural suit les volumes arrondis et les éclairages pendant la rotation, sans recouvrir les pièces rigides. L’export PNG/SVG conserve ce rendu ; les GIF et atlas existants restent en Pixel art.
   Les modèles restent modifiables, partageables et exportables comme les autres personnages.
 - **Surprends-moi** : un personnage tiré au hasard d'un clic. Le tirage dépend d'une graine, donc le lien
   `#s=<graine>` suffit à le retrouver.

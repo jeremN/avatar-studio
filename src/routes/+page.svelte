@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { renderCharacterFrame } from '@bible-strong/avatar-core'
   import { onMount } from 'svelte'
   import {
     faceNames,
@@ -16,7 +17,7 @@
   import { render } from '#lib/render.svelte.js'
   import { sceneMarkup, uniqueId } from '#lib/avatar/markup.js'
   import { gridToSvg, pixelate, pixelResolutions } from '#lib/avatar/pixel.js'
-  import { characterPresets, presetScene, type CharacterPreset } from '#lib/presets.js'
+  import { characterPresets, presetFrame, type CharacterPreset } from '#lib/presets.js'
   import Inspector from '#lib/ui/Inspector.svelte'
   import TeamView from '#lib/ui/TeamView.svelte'
 
@@ -74,6 +75,7 @@
     { value: 'vector', label: 'Lisse' },
     { value: 'pixel', label: 'Pixel art' },
     { value: 'paint', label: 'Peint' },
+    { value: 'fur', label: 'Peluche 3D' },
   ]
   let galleryDialog = $state<HTMLDialogElement>()
   let galleryOpen = $state(false)
@@ -86,12 +88,13 @@
     face: string | null
     mode: RenderMode
   } | null>(null)
-  // Six stills, composed using the real renderer only when the gallery is visible.
+  // Thumbnails use the real renderer only when the gallery is visible.
   const gallery = $derived.by(() => galleryOpen ? characterPresets.map(preset => {
-    const scene = presetScene(preset.character)
+    const frame = presetFrame(preset.character)
+    const scene = renderCharacterFrame(preset.character, frame)
     const image = galleryMode === 'pixel'
       ? gridToSvg(pixelate(preset.character, scene, render.pixelSettings))
-      : sceneMarkup(preset.character, scene, { id: uniqueId('preset'), look: galleryMode === 'paint' ? 'paint' : 'smooth' })
+      : sceneMarkup(preset.character, scene, { id: uniqueId('preset'), look: galleryMode === 'fur' || galleryMode === 'paint' ? galleryMode : 'smooth', frame, furDensity: .38 })
     return { preset, image }
   }) : [])
   const showGallery = () => {
@@ -289,6 +292,7 @@
       <button aria-pressed={render.mode === 'vector'} onclick={() => (render.mode = 'vector')}>Lisse</button>
       <button aria-pressed={render.mode === 'pixel'} onclick={() => (render.mode = 'pixel')}>Pixel art</button>
       <button aria-pressed={render.mode === 'paint'} onclick={() => (render.mode = 'paint')}>Peint</button>
+      <button aria-pressed={render.mode === 'fur'} onclick={() => (render.mode = 'fur')}>Peluche 3D</button>
       {#if render.mode === 'pixel'}
         <select aria-label="Résolution" bind:value={render.pixelSettings.resolution}>
           {#each pixelResolutions as resolution (resolution)}

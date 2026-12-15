@@ -244,9 +244,10 @@ export const characterPresets: readonly CharacterPreset[] = [
 ]
 
 /** Compare the designs at the same scale and angle, without random idle turns. */
-export const presetScene = (character: AvatarCharacter) => {
+export const presetFrame = (character: AvatarCharacter) => {
   const engine = createAvatarEngine({ seed: seedOfName(character.name ?? 'avatar') })
   stopEngine(engine)
   setEnginePose(engine, { rotation: [0, -8, 0] })
-  return renderCharacterFrame(character, engineFrame(engine))
+  return engineFrame(engine)
 }
+export const presetScene = (character: AvatarCharacter) => renderCharacterFrame(character, presetFrame(character))
