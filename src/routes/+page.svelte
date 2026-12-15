@@ -1,6 +1,6 @@
 <script lang="ts">
   import { renderCharacterFrame } from '@bible-strong/avatar-core'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import {
     faceNames,
     gestureNames,
@@ -17,7 +17,7 @@
   import { render } from '#lib/render.svelte.js'
   import { sceneMarkup, uniqueId } from '#lib/avatar/markup.js'
   import { gridToSvg, pixelate, pixelResolutions } from '#lib/avatar/pixel.js'
-  import { characterPresets, presetFrame, type CharacterPreset } from '#lib/presets.js'
+  import { characterPresets, presetFrame, presetGroups, type CharacterPreset } from '#lib/presets.js'
   import Inspector from '#lib/ui/Inspector.svelte'
   import TeamView from '#lib/ui/TeamView.svelte'
 
@@ -76,9 +76,11 @@
     { value: 'paint', label: 'Peint' },
     { value: 'fur', label: 'Peluche 3D' },
   ]
-  let galleryDialog = $state<HTMLDialogElement>()
-  let galleryOpen = $state(false)
-  let galleryMode = $state<RenderMode>('vector')
+  let panelView = $state<'models' | 'customize'>('models')
+  let panel = $state<HTMLElement>()
+  let modelsTab = $state<HTMLButtonElement>()
+  let stageTitle = $state<HTMLHeadingElement>()
+  let selectedPreset = $state<string | null>(null)
   let previousDraft = $state.raw<{
     character: AvatarCharacter
     seed: number | null
@@ -86,30 +88,51 @@
     playing: string
     face: string | null
     mode: RenderMode
+    selectedPreset: string | null
   } | null>(null)
-  // Thumbnails use the real renderer only when the gallery is visible.
-  const gallery = $derived.by(() => galleryOpen ? characterPresets.map(preset => {
+  const sources = characterPresets.map(preset => {
     const frame = presetFrame(preset.character)
-    const scene = renderCharacterFrame(preset.character, frame)
-    const image = galleryMode === 'pixel'
-      ? gridToSvg(pixelate(preset.character, scene, render.pixelSettings))
-      : sceneMarkup(preset.character, scene, { id: uniqueId('preset'), look: galleryMode === 'fur' || galleryMode === 'paint' ? galleryMode : 'smooth', frame, furDensity: .38 })
-    return { preset, image }
-  }) : [])
-  const showGallery = () => {
-    galleryMode = render.mode
-    galleryOpen = true
-    galleryDialog?.showModal()
+    return { preset, frame, scene: renderCharacterFrame(preset.character, frame) }
+  })
+  // Cache only static tiles. Pixel settings participate in the key; stage and
+  // exports still render the animated avatar at their usual quality.
+  const tileCache = new Map<string, { preset: CharacterPreset; image: string }[]>()
+  const gallery = $derived.by(() => {
+    if (view !== 'studio' || panelView !== 'models') return []
+    const mode = render.mode
+    const pixel = mode === 'pixel' ? { ...render.pixelSettings } : null
+    const key = pixel ? JSON.stringify([mode, pixel]) : mode
+    let tiles = tileCache.get(key)
+    if (!tiles) {
+      tiles = sources.map(({ preset, frame, scene }) => ({
+        preset,
+        image: pixel ? gridToSvg(pixelate(preset.character, scene, pixel))
+          : sceneMarkup(preset.character, scene, { id: uniqueId('preset'), look: mode === 'fur' || mode === 'paint' ? mode : 'smooth', frame, furDensity: .38 }),
+      }))
+      if (tileCache.size >= 8) tileCache.delete(tileCache.keys().next().value!)
+      tileCache.set(key, tiles)
+    }
+    return presetGroups.map(({ label, ids }) => ({ label, tiles: tiles.filter(({ preset }) => ids.includes(preset.id)) }))
+  })
+  const showModels = async () => {
+    panelView = 'models'
+    await tick()
+    panel?.scrollIntoView({ block: 'start' })
+    modelsTab?.focus({ preventScroll: true })
   }
-  const captureDraft = () => ({ character: plain, seed, editingId, playing, face, mode: render.mode })
+  const revealAvatarOnMobile = async () => {
+    if (!matchMedia('(max-width: 900px)').matches) return
+    await tick()
+    stageTitle?.scrollIntoView({ block: 'start' })
+    stageTitle?.focus({ preventScroll: true })
+  }
+  const captureDraft = () => ({ character: plain, seed, editingId, playing, face, mode: render.mode, selectedPreset })
   const choosePreset = (preset: CharacterPreset) => {
     const before = captureDraft()
     load(preset.character)
     previousDraft = before
-    playing = 'idle'
-    face = null
-    render.mode = galleryMode
-    galleryDialog?.close()
+    selectedPreset = preset.id
+    void revealAvatarOnMobile()
   }
   const restoreDraft = () => {
     if (!previousDraft) return
@@ -118,6 +141,7 @@
     playing = saved.playing
     face = saved.face
     render.mode = saved.mode
+    selectedPreset = saved.selectedPreset
   }
 
   // ---- character ----
@@ -127,16 +151,18 @@
   const surprise = () => {
     const next = randomSeed()
     previousDraft = captureDraft()
-    galleryDialog?.close()
+    selectedPreset = null
     character = generateCharacter(next)
     seed = next
     editingId = null
     playing = 'idle'
     face = null
     avatar?.poke('bounce')
+    void revealAvatarOnMobile()
   }
   const load = (next: AvatarCharacter, nextSeed: number | null = null, memberId: string | null = null) => {
     previousDraft = null
+    selectedPreset = null
     character = structuredClone(next)
     seed = nextSeed
     editingId = memberId
@@ -330,14 +356,14 @@
       <section class="stage" class:painted={render.mode === 'paint'} style:--tint={tint}>
         <div class="stage-top">
           <div>
-            <h1>{plain.name || 'Sans nom'}</h1>
+            <h1 bind:this={stageTitle} tabindex="-1">{plain.name || 'Sans nom'}</h1>
             <p class="tag">
               {#if seed !== null}tirage #{seed.toString(36)}{:else}modifié{/if}
               {#if editingId}· dans l'équipe{/if}
             </p>
           </div>
           <div class="stage-tools">
-            <button type="button" class="preset-trigger" aria-haspopup="dialog" onclick={showGallery}>Petits persos</button>
+            <button type="button" class="preset-trigger" aria-controls="atelier-panel" onclick={showModels}>Choisir un modèle</button>
           </div>
           {#if previousDraft}
             <div class="preset-undo">
@@ -503,8 +529,39 @@
         }} />
       </section>
 
-      <aside class="panel">
-        <Inspector bind:character onedit={edited} />
+      <aside class="panel" id="atelier-panel" bind:this={panel} aria-label="Personnalisation">
+        <div class="panel-switch" role="group" aria-label="Outils de l’atelier">
+          <button bind:this={modelsTab} aria-pressed={panelView === 'models'} onclick={() => (panelView = 'models')}>Modèles</button>
+          <button aria-pressed={panelView === 'customize'} onclick={() => (panelView = 'customize')}>Personnaliser</button>
+        </div>
+        {#if panelView === 'models'}
+          <div class="models">
+            <div class="library-heading">
+              <div>
+                <h2>Petits persos</h2>
+                <p>Choisis un modèle pour l’essayer.</p>
+              </div>
+              <button onclick={surprise}>Au hasard</button>
+            </div>
+            {#each gallery as { label, tiles } (label)}
+              <section class="model-group" aria-label={label}>
+                <h3>{label}</h3>
+                <div class="preset-grid">
+                  {#each tiles as { preset, image } (preset.id)}
+                    <button class="preset-card" type="button" aria-pressed={selectedPreset === preset.id}
+                      style:--swatch={preset.character.colors.body} title={preset.description}
+                      onclick={() => choosePreset(preset)}>
+                      <span class="preset-art" aria-hidden="true">{@html image}</span>
+                      <strong>{preset.character.name}</strong>
+                    </button>
+                  {/each}
+                </div>
+              </section>
+            {/each}
+          </div>
+        {:else}
+          <Inspector bind:character onedit={edited} />
+        {/if}
       </aside>
     </main>
   {:else}
@@ -512,40 +569,6 @@
       <TeamView onopen={openMember} ongenerate={generateTeamNow} onshare={shareTeam} onexport={exportTeam} />
     </main>
   {/if}
-
-  <dialog class="preset-dialog" bind:this={galleryDialog} aria-labelledby="gallery-title" aria-describedby="gallery-description" onclose={() => (galleryOpen = false)}>
-    <div class="preset-head">
-      <div>
-        <h2 id="gallery-title">Petits persos</h2>
-        <p id="gallery-description">Choisis un modèle à personnaliser ou lance un tirage au hasard.</p>
-      </div>
-      <button type="button" onclick={() => galleryDialog?.close()}>Fermer</button>
-    </div>
-    <div class="gallery-tools">
-      <label class="dock-field"><span>Style des modèles</span>
-        <select bind:value={galleryMode}>
-          {#each galleryModes as { value, label } (value)}
-            <option {value}>{label}</option>
-          {/each}
-        </select>
-      </label>
-      <button onclick={surprise}>Surprends-moi</button>
-    </div>
-    <div class="preset-grid">
-      {#each gallery as { preset, image } (preset.id)}
-        <button
-          type="button"
-          class="preset-card"
-          style:--swatch={preset.character.colors.body}
-          onclick={() => choosePreset(preset)}
-        >
-          <span class="preset-art" aria-hidden="true">{@html image}</span>
-          <strong>{preset.character.name}</strong>
-          <span class="preset-detail">{preset.description}</span>
-        </button>
-      {/each}
-    </div>
-  </dialog>
 
   {#if toast}
     <div class="toast" role="status">{toast}</div>
@@ -714,7 +737,7 @@
   .dock-field { display: grid; min-width: 0; gap: .26rem; }
   .dock-field span, .export-note { font-size: .79rem; color: var(--muted); }
   .dock-field select { width: 100%; min-width: 0; }
-  .toolbar, .gestures, .gallery-tools {
+  .toolbar, .gestures {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -779,68 +802,76 @@
   dialog fieldset { display: grid; gap: .75rem; border: 0; padding: 0; margin: 1rem 0; }
   dialog label { display: flex; align-items: center; justify-content: space-between; }
   .animation-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .stage-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+  .stage-tools { display: none; align-items: center; flex-wrap: wrap; gap: .4rem; }
   .preset-trigger {
+    display: none;
     color: #355063;
     background: #eaf3f3;
     border-color: #b7d4d7;
     font-weight: 650;
-    padding: .6rem .8rem;
+    min-height: 2.55rem;
   }
   .preset-undo { flex-basis: 100%; }
   .preset-undo button { color: var(--muted); font-size: .75rem; }
-  .preset-dialog {
-    width: min(41rem, calc(100% - 1.5rem));
-    max-height: calc(100dvh - 1.5rem);
-    padding: clamp(.85rem, 3vw, 1.25rem);
-    overflow: auto;
-  }
-  .preset-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: start;
-    gap: .5rem;
-  }
-  .preset-head p { margin: .25rem 0 0; color: var(--muted); font-size: .86rem; }
-  .gallery-tools { justify-content: space-between; align-items: end; margin-block: .85rem; }
-  .gallery-tools button { min-height: 2.45rem; }
-  .preset-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .55rem;
-  }
-  .preset-card {
-    display: grid;
-    grid-template-rows: auto auto 1fr;
-    align-items: start;
-    gap: .25rem;
-    min-width: 0;
-    padding: .45rem;
-    text-align: left;
-    background: var(--field);
-    border-radius: 12px;
-  }
-  .preset-card:hover { border-color: color-mix(in oklab, var(--swatch) 40%, var(--ink)); }
-  .preset-card:focus-visible { outline: 2px solid #405c7b; outline-offset: 2px; }
-  .preset-art {
-    display: grid;
-    place-items: center;
-    border-radius: 8px;
-    background: radial-gradient(ellipse at 50% 30%, #fff, color-mix(in oklab, var(--swatch) 23%, #f9f8f2));
-  }
-  .preset-art :global(svg) { display: block; width: min(100%, 7.5rem); height: auto; }
-  .preset-detail { color: var(--muted); font-size: .75rem; }
-  @media (max-width: 540px) {
-    .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
   .panel {
-    padding: 0 1.1rem;
+    padding: .8rem 1rem 1rem;
     border-radius: 24px;
     background: var(--surface);
     border: 1px solid var(--line);
     overflow: auto;
     max-height: calc(100dvh - 5rem);
+    min-width: 0;
+    scroll-margin-top: .5rem;
   }
+  .panel-switch {
+    display: flex;
+    gap: .25rem;
+    padding: .25rem;
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+  }
+  .panel-switch button {
+    flex: 1;
+    min-height: 2.4rem;
+    padding-inline: .5rem;
+    border-color: transparent;
+    background: transparent;
+  }
+  .panel-switch button[aria-pressed='true'] { background: white; border-color: var(--line); font-weight: 650; }
+  .models { display: grid; gap: .9rem; padding: 1rem 0 0; }
+  .library-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .4rem; }
+  .library-heading h2 { margin: 0; font-size: 1.15rem; }
+  .library-heading p { margin: .2rem 0 0; font-size: .79rem; color: var(--muted); }
+  .library-heading button { padding: .4rem .55rem; min-height: 2.35rem; }
+  .model-group h3 { margin: 0 0 .4rem; font-size: .74rem; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .45rem;
+  }
+  .preset-card {
+    display: grid;
+    gap: .2rem;
+    min-width: 0;
+    padding: .28rem;
+    text-align: center;
+    font-size: .75rem;
+    background: var(--field);
+    border-radius: 12px;
+  }
+  .preset-card strong { padding: 0 .14rem .12rem; overflow-wrap: anywhere; }
+  .preset-card:hover { border-color: color-mix(in oklab, var(--swatch) 40%, var(--ink)); }
+  .preset-card[aria-pressed='true'] { border-color: #405c7b; box-shadow: inset 0 0 0 1px #405c7b; }
+  .preset-card:focus-visible { outline: 2px solid #405c7b; outline-offset: 2px; }
+  .preset-art {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1 / .86;
+    border-radius: 8px;
+    background: radial-gradient(ellipse at 50% 30%, #fff, color-mix(in oklab, var(--swatch) 26%, #f9f8f2));
+  }
+  .preset-art :global(svg) { display: block; width: min(91%, 6rem); height: auto; }
   .team-main {
     padding: 0 1.25rem 1.25rem;
   }
@@ -876,6 +907,8 @@
     nav { margin-inline-start: auto; }
     .studio, .team-main { padding-inline: .75rem; }
     .stage { padding: .8rem; }
+    .stage-tools { display: flex; }
+    .preset-trigger { display: inline-block; }
     .avatar-wrap { padding: .35rem 0; }
     .panel {
       max-height: none;

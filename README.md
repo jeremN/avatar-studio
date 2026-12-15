@@ -8,9 +8,9 @@ Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'
 
 ## Ce qu'on peut faire
 
-- **Petits persos** : dix modèles originaux, dont quatre robots peluche, à ouvrir dans l’atelier, avec aperçu lisse, pixel art, peint ou Peluche 3D. Le duvet procédural suit les volumes arrondis et les éclairages pendant la rotation, sans recouvrir les pièces rigides. L’export PNG/SVG conserve ce rendu ; les GIF et atlas existants restent en Pixel art.
+- **Modèles** : treize personnages originaux à essayer à côté de l’aperçu, dont quatre robots peluche et trois objets vivants (Luciole, Bobine et Pistil), avec aperçu lisse, pixel art, peint ou Peluche 3D. Le duvet procédural suit les volumes arrondis et les éclairages pendant la rotation, sans recouvrir les pièces rigides. L’export PNG/SVG conserve ce rendu ; les GIF et atlas existants restent en Pixel art.
   Les modèles restent modifiables, partageables et exportables comme les autres personnages.
-- **Surprends-moi**, dans Petits persos : un personnage tiré au hasard d’un clic, avec retour au personnage précédent. Le tirage dépend d'une graine, donc le lien
+- **Au hasard**, dans Modèles : un personnage tiré au hasard d’un clic, avec retour au personnage précédent. Le tirage dépend d'une graine, donc le lien
   `#s=<graine>` suffit à le retrouver.
 - **Liens courts** : un personnage modifié est compacté en binaire (entiers variables + base64url) dans
   `#c=…` (quelques dizaines à quelques centaines de caractères, au lieu du JSON complet).
@@ -34,6 +34,8 @@ Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'
   identique à l'écran, dans le SVG copié et dans le PNG. Limité à 30 i/s.
 - Import / export `.avatar.json`, compatible avec les renderers `@bible-strong/avatar-web`,
   `avatar-react` et `avatar-react-native`.
+
+La bibliothèque intégrée à l’atelier s’inspire du [sélecteur d’Open Bot Avatar](https://dominikscholz.github.io/open-bot-avatar/). Aucun moteur, modèle ou asset de ce projet n’est copié.
 
 ## Développement
 
