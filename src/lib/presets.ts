@@ -118,6 +118,71 @@ const plushBotPresets: readonly CharacterPreset[] = [
   }),
 ]
 
+// Everyday objects designed as editable volumes, with their own silhouettes.
+const objectPresets: readonly CharacterPreset[] = [
+  {
+    id: 'luciole',
+    description: 'Petite lanterne, globe ambré et poignée en arceau',
+    character: {
+      name: 'Luciole',
+      body: {
+        primary: oval(147, 147, 99),
+        nodes: [
+          part(box(148, 31, 96, .72), [0, -68, -12], '#405b60'),
+          part(box(164, 37, 105, .68), [0, 68, -7], '#304b52'),
+          part(box(139, 16, 94, .72), [0, 83, -5], '#274047'),
+          ...mirror(part(oval(14, 53, 14), [35, -101, -11], '#405b60', 11)),
+          part(oval(73, 15, 15), [0, -126, -11], '#405b60'),
+          ...mirror(part(oval(14, 111, 19), [69, 0, -3], '#4a666a', 6)),
+          part(oval(22, 8, 8), [0, 69, 48], '#f4c578'),
+        ],
+      },
+      colors: { body: '#f5bc63', eyes: '#394347' },
+      face: face(.79, .95, .88, -.12, 39),
+    },
+  },
+  {
+    id: 'bobine',
+    description: 'Cassette corail, deux bobines et bandeau crème',
+    character: {
+      name: 'Bobine',
+      body: {
+        primary: box(205, 132, 70, .31),
+        nodes: [
+          part(box(177, 24, 11, .38), [0, -46, 37], '#ffe9bb'),
+          ...mirror(part(oval(35, 29, 10), [47, 31, 38], '#743943')),
+          ...mirror(part(oval(16, 15, 12), [47, 31, 42], '#ffe9bb')),
+          part(box(54, 25, 10, .45), [0, 31, 40], '#934c51'),
+          part(box(33, 7, 11, .36), [0, 31, 46], '#592d38'),
+          ...mirror(part(oval(9, 9, 10), [86, 51, 35], '#743943')),
+        ],
+      },
+      colors: { body: '#df7772', eyes: '#4c2938' },
+      face: { eyes: { width: .84, height: .88, gap: 1.01, shiftY: -.22 }, perspective: 1 },
+    },
+  },
+  {
+    id: 'pistil',
+    description: 'Petit pot en terre cuite, deux feuilles différentes',
+    character: {
+      name: 'Pistil',
+      body: {
+        primary: { type: 'trapezoid', width: 149, height: 139, depth: 112, roundness: 2, topScale: 1.15, bottomScale: .82 },
+        nodes: [
+          part(box(168, 29, 116, .67), [0, -52, -5], '#b96246'),
+          part(oval(139, 22, 90), [0, -66, -13], '#704839'),
+          part(oval(14, 84, 16), [1, -94, -15], '#507d54', -10),
+          part(oval(38, 72, 22), [28, -112, -15], '#568765', 39),
+          part(oval(37, 57, 21), [-25, -101, -9], '#86ae6c', -53),
+          part(box(121, 15, 103, .78), [0, 63, -7], '#b96246'),
+        ],
+      },
+      colors: { body: '#df9674', eyes: '#52383c' },
+      face: face(.82, .91, .86, -.08, 46),
+    },
+  },
+]
+
 export const characterPresets: readonly CharacterPreset[] = [
   {
     id: 'bulle',
@@ -241,7 +306,14 @@ export const characterPresets: readonly CharacterPreset[] = [
     },
   },
   ...plushBotPresets,
+  ...objectPresets,
 ]
+
+export const presetGroups = [
+  { label: 'Objets vivants', ids: objectPresets.map(({ id }) => id) },
+  { label: 'Petits persos', ids: characterPresets.slice(0, 6).map(({ id }) => id) },
+  { label: 'Robots peluche', ids: plushBotPresets.map(({ id }) => id) },
+] as const
 
 /** Compare the designs at the same scale and angle, without random idle turns. */
 export const presetFrame = (character: AvatarCharacter) => {
