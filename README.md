@@ -10,7 +10,7 @@ Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'
 
 - **Petits persos** : dix modèles originaux, dont quatre robots peluche, à ouvrir dans l’atelier, avec aperçu lisse, pixel art, peint ou Peluche 3D. Le duvet procédural suit les volumes arrondis et les éclairages pendant la rotation, sans recouvrir les pièces rigides. L’export PNG/SVG conserve ce rendu ; les GIF et atlas existants restent en Pixel art.
   Les modèles restent modifiables, partageables et exportables comme les autres personnages.
-- **Surprends-moi** : un personnage tiré au hasard d'un clic. Le tirage dépend d'une graine, donc le lien
+- **Surprends-moi**, dans Petits persos : un personnage tiré au hasard d’un clic, avec retour au personnage précédent. Le tirage dépend d'une graine, donc le lien
   `#s=<graine>` suffit à le retrouver.
 - **Liens courts** : un personnage modifié est compacté en binaire (entiers variables + base64url) dans
   `#c=…` (quelques dizaines à quelques centaines de caractères, au lieu du JSON complet).
@@ -21,7 +21,8 @@ Le Studio lui-même est écrit ici : aucun code du Studio Bible Strong (AGPL) n'
   palettes voisines).
 - Éditeur : forme du corps, couleurs et palettes, parties (oreilles, antenne, pieds, rayons… ou forme
   libre, avec duplication en miroir), yeux, nez, bouche, contour, perspective.
-- Lecteur : tous les états du catalogue (`idle`, `thinking`, `happy`…), visages, gestes, suivi de la souris.
+- Sous l’avatar, **Style** et **Animation** restent visibles. **Réglages de l’aperçu** regroupe les visages, gestes, suivi du pointeur et options pixel.
+- **Partager / exporter** regroupe la copie de lien ou d’image, les téléchargements et l’import de personnage. En Pixel art, c’est aussi là que se trouvent les GIF, planches PNG et atlas JSON.
 - **Pixel art** : un mode de rendu qui garde le même moteur et les mêmes animations. Chaque image est
   dessinée sur une petite grille (24 à 64 px), chaque pixel prend la couleur majoritaire de 4×4
   échantillons parmi celles du personnage (aucune couleur de bord inventée), avec un contour d'1 px
