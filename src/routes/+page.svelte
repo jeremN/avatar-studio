@@ -49,7 +49,6 @@
     Product: 'Produit',
     Showcase: 'Vitrine',
   }
-  const quickStates = ['idle', 'thinking', 'happy', 'excited', 'celebrate', 'sleeping']
   const gestureLabels: Record<GestureName, string> = { nod: 'Hocher', bounce: 'Sauter', spin: 'Tourner' }
 
   // ---- toasts ----
@@ -102,8 +101,9 @@
     galleryOpen = true
     galleryDialog?.showModal()
   }
+  const captureDraft = () => ({ character: plain, seed, editingId, playing, face, mode: render.mode })
   const choosePreset = (preset: CharacterPreset) => {
-    const before = { character: plain, seed, editingId, playing, face, mode: render.mode }
+    const before = captureDraft()
     load(preset.character)
     previousDraft = before
     playing = 'idle'
@@ -126,10 +126,13 @@
   }
   const surprise = () => {
     const next = randomSeed()
-    previousDraft = null
+    previousDraft = captureDraft()
+    galleryDialog?.close()
     character = generateCharacter(next)
     seed = next
     editingId = null
+    playing = 'idle'
+    face = null
     avatar?.poke('bounce')
   }
   const load = (next: AvatarCharacter, nextSeed: number | null = null, memberId: string | null = null) => {
@@ -178,6 +181,19 @@
   })
 
   // ---- exports ----
+  let exportDialog = $state<HTMLDialogElement>()
+  let exportTrigger = $state<HTMLButtonElement>()
+  const fromExport = (action: () => void) => {
+    exportDialog?.close()
+    action()
+  }
+  const openAnimation = () => {
+    exportDialog?.close()
+    exportFps = render.pixelSettings.fps || 12
+    files = undefined
+    exportError = ''
+    animationDialog?.showModal()
+  }
   let animationDialog = $state<HTMLDialogElement>()
   let exportFps = $state(12)
   let scale = $state(1)
@@ -288,27 +304,6 @@
       <span class="logo" style:background={plain.colors.body}></span>
       Avatar Studio
     </div>
-    <div class="render" role="group" aria-label="Rendu">
-      <button aria-pressed={render.mode === 'vector'} onclick={() => (render.mode = 'vector')}>Lisse</button>
-      <button aria-pressed={render.mode === 'pixel'} onclick={() => (render.mode = 'pixel')}>Pixel art</button>
-      <button aria-pressed={render.mode === 'paint'} onclick={() => (render.mode = 'paint')}>Peint</button>
-      <button aria-pressed={render.mode === 'fur'} onclick={() => (render.mode = 'fur')}>Peluche 3D</button>
-      {#if render.mode === 'pixel'}
-        <select aria-label="Résolution" bind:value={render.pixelSettings.resolution}>
-          {#each pixelResolutions as resolution (resolution)}
-            <option value={resolution}>{resolution} px</option>
-          {/each}
-        </select>
-        <select aria-label="Cadence" bind:value={render.pixelSettings.fps}>
-          <option value={8}>8 i/s</option>
-          <option value={12}>12 i/s</option>
-          <option value={24}>24 i/s</option>
-          <option value={0}>Fluide</option>
-        </select>
-        <label class="outline-toggle"><input type="checkbox" bind:checked={render.pixelSettings.shading} /> Ombrage</label>
-        <label class="outline-toggle"><input type="checkbox" bind:checked={render.pixelSettings.outline} /> Contour</label>
-      {/if}
-    </div>
     <nav>
       <button aria-pressed={view === 'studio'} onclick={() => (view = 'studio')}>Atelier</button>
       <button aria-pressed={view === 'team'} onclick={() => (view = 'team')}>
@@ -343,7 +338,6 @@
           </div>
           <div class="stage-tools">
             <button type="button" class="preset-trigger" aria-haspopup="dialog" onclick={showGallery}>Petits persos</button>
-            <button class="surprise" onclick={surprise}>🎲 Surprends-moi</button>
           </div>
           {#if previousDraft}
             <div class="preset-undo">
@@ -360,107 +354,153 @@
           {/if}
         </div>
 
-        <div class="toolbar">
-          <button class="primary" onclick={saveToTeam} disabled={!valid.ok}>
-            {editingId ? 'Mettre à jour dans l’équipe' : '+ Ajouter à l’équipe'}
-          </button>
-          <button onclick={copyLink} disabled={!link}>Copier le lien</button>
-          <button onclick={copyImage} disabled={!valid.ok}>Copier PNG</button>
-          <button onclick={copyVector} disabled={!valid.ok}>Copier SVG</button>
-          <details class="more">
-            <summary>Plus</summary>
-            <div class="menu">
+        <div class="stage-dock">
+          <div class="dock-fields">
+            <label class="dock-field">
+              <span>Style</span>
+              <select bind:value={render.mode}>
+                {#each galleryModes as { value, label } (value)}
+                  <option {value}>{label}</option>
+                {/each}
+              </select>
+            </label>
+            <label class="dock-field">
+              <span>Animation</span>
+              <select bind:value={playing}>
+                {#each stateGroups as group (group.label)}
+                  <optgroup label={stateLabels[group.label] ?? group.label}>
+                    {#each group.states as name (name)}
+                      <option value={name}>{name}</option>
+                    {/each}
+                  </optgroup>
+                {/each}
+              </select>
+            </label>
+          </div>
+          <details class="preview-settings">
+            <summary>Réglages de l’aperçu</summary>
+            <div class="preview-fields">
               {#if render.pixel}
-                <button disabled={!valid.ok || rendering} onclick={event => {
-                  event.currentTarget.closest('details')?.removeAttribute('open')
-                  exportFps = render.pixelSettings.fps || 12
-                  files = undefined
-                  exportError = ''
-                  animationDialog?.showModal()
-                }}>Exporter l’animation…</button>
+                <label class="dock-field"><span>Résolution</span>
+                  <select bind:value={render.pixelSettings.resolution}>
+                    {#each pixelResolutions as resolution (resolution)}
+                      <option value={resolution}>{resolution} px</option>
+                    {/each}
+                  </select>
+                </label>
+                <label class="dock-field"><span>Cadence</span>
+                  <select bind:value={render.pixelSettings.fps}>
+                    <option value={8}>8 i/s</option>
+                    <option value={12}>12 i/s</option>
+                    <option value={24}>24 i/s</option>
+                    <option value={0}>Fluide</option>
+                  </select>
+                </label>
+                <label class="toggle"><input type="checkbox" bind:checked={render.pixelSettings.shading} /> Ombrage</label>
+                <label class="toggle"><input type="checkbox" bind:checked={render.pixelSettings.outline} /> Contour</label>
               {/if}
-              <button onclick={downloadPng}>Télécharger PNG (1024 px)</button>
-              <button onclick={() => downloadCharacter(plain)}>Télécharger .avatar.json</button>
-              <button onclick={() => fileInput?.click()}>Importer un .avatar.json</button>
-              <label>
-                Fond des images
-                <select bind:value={background}>
-                  <option value="none">Transparent</option>
-                  <option value="white">Blanc</option>
-                  <option value="tint">Teinte du personnage</option>
-                </select>
-              </label>
-            </div>
-          </details>
-          <dialog bind:this={animationDialog} aria-labelledby="animation-title" onclose={() => (files = undefined)}>
-            <h2 id="animation-title">Exporter l’animation</h2>
-            <p>{playing} · 2 secondes · fond transparent</p>
-            <fieldset disabled={rendering} onchange={() => (files = undefined)}>
-              <label>Cadence
-                <select bind:value={exportFps}>
-                  {#each [8, 12, 16, 24, 30] as rate}
-                    <option value={rate}>{rate} i/s</option>
-                  {/each}
-                </select>
-              </label>
-              <label>Boucle
-                <select bind:value={loopMode}>
-                  <option value="pingpong">Aller-retour</option>
-                  <option value="forward">Lecture avant</option>
-                </select>
-              </label>
-              <label>Échelle
-                <select bind:value={scale}>
-                  {#each [1, 2, 3, 4] as factor}
-                    <option value={factor}>×{factor}</option>
-                  {/each}
-                </select>
-              </label>
-            </fieldset>
-            {#if exportError}<p role="alert">{exportError}</p>{/if}
-            <div class="animation-actions">
-              {#if files}
-                {@const result = files}
-                <button onclick={() => download(result.name + '.gif', result.gif)}>GIF animé</button>
-                <button onclick={() => download(result.name + '.png', result.png)}>Planche PNG</button>
-                <button onclick={() => download(result.name + '.json', result.json)}>Atlas JSON</button>
-              {:else}
-                <button disabled={rendering} onclick={generateAnimation}>{rendering ? 'Génération…' : 'Générer'}</button>
-              {/if}
-              <button onclick={() => animationDialog?.close()}>Fermer</button>
-            </div>
-          </dialog>
-          <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={e => importFile(e.currentTarget.files?.[0])} />
-        </div>
-
-        <div class="player">
-          <div class="quick">
-            {#each quickStates as name (name)}
-              <button aria-pressed={playing === name} onclick={() => (playing = name)}>{name}</button>
-            {/each}
-            <select aria-label="Tous les états" value={playing} onchange={e => (playing = e.currentTarget.value)}>
-              {#each stateGroups as group (group.label)}
-                <optgroup label={stateLabels[group.label] ?? group.label}>
-                  {#each group.states as name (name)}
+              <label class="dock-field"><span>Visage</span>
+                <select value={face ?? ''} onchange={e => (face = e.currentTarget.value || null)}>
+                  <option value="">Selon l’état</option>
+                  {#each faceNames as name (name)}
                     <option value={name}>{name}</option>
                   {/each}
-                </optgroup>
-              {/each}
-            </select>
-          </div>
-          <div class="quick">
-            <select aria-label="Visage" value={face ?? ''} onchange={e => (face = e.currentTarget.value || null)}>
-              <option value="">Visage : selon l'état</option>
-              {#each faceNames as name (name)}
-                <option value={name}>Visage : {name}</option>
-              {/each}
-            </select>
-            {#each gestureNames as gesture (gesture)}
-              <button onclick={() => avatar?.poke(gesture)}>{gestureLabels[gesture]}</button>
-            {/each}
-            <label class="toggle"><input type="checkbox" bind:checked={followPointer} /> Suit la souris</label>
+                </select>
+              </label>
+              <label class="toggle"><input type="checkbox" bind:checked={followPointer} /> Suit le pointeur</label>
+              <div class="gestures" role="group" aria-label="Gestes">
+                {#each gestureNames as gesture (gesture)}
+                  <button onclick={() => avatar?.poke(gesture)}>{gestureLabels[gesture]}</button>
+                {/each}
+              </div>
+            </div>
+          </details>
+          <div class="toolbar">
+            <button class="primary" onclick={saveToTeam} disabled={!valid.ok}>
+              {editingId ? 'Mettre à jour l’équipe' : '+ Ajouter à l’équipe'}
+            </button>
+            <button bind:this={exportTrigger} aria-haspopup="dialog" onclick={() => exportDialog?.showModal()}>Partager / exporter</button>
           </div>
         </div>
+
+        <dialog class="export-dialog" bind:this={exportDialog} aria-labelledby="share-title">
+          <div class="dialog-heading">
+            <h2 id="share-title">Partager / exporter</h2>
+            <button type="button" onclick={() => exportDialog?.close()}>Fermer</button>
+          </div>
+          <fieldset>
+            <legend>Partager</legend>
+            <div class="export-grid">
+              <button onclick={() => fromExport(copyLink)} disabled={!link}>Copier le lien</button>
+              <button onclick={() => fromExport(copyImage)} disabled={!valid.ok}>Copier PNG</button>
+              <button onclick={() => fromExport(copyVector)} disabled={!valid.ok}>Copier SVG</button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Télécharger</legend>
+            <label class="export-background">Fond des images
+              <select bind:value={background}>
+                <option value="none">Transparent</option>
+                <option value="white">Blanc</option>
+                <option value="tint">Teinte du personnage</option>
+              </select>
+            </label>
+            <div class="export-grid">
+              <button onclick={() => fromExport(downloadPng)} disabled={!valid.ok}>PNG ({render.pixel ? '≈' : ''}1024 px)</button>
+              <button onclick={() => fromExport(() => downloadCharacter(plain))} disabled={!valid.ok}>Fichier .avatar.json</button>
+              {#if render.pixel}
+                <button disabled={!valid.ok || rendering} onclick={openAnimation}>Exporter l’animation…</button>
+              {/if}
+            </div>
+            {#if !render.pixel}<p class="export-note">Les GIF et planches animées sont disponibles en style Pixel art.</p>{/if}
+          </fieldset>
+          <fieldset>
+            <legend>Ouvrir un personnage</legend>
+            <button onclick={() => fromExport(() => fileInput?.click())}>Importer un .avatar.json</button>
+          </fieldset>
+        </dialog>
+        <dialog bind:this={animationDialog} aria-labelledby="animation-title" onclose={() => { files = undefined; exportTrigger?.focus() }}>
+          <h2 id="animation-title">Exporter l’animation</h2>
+          <p>{playing} · 2 secondes · fond transparent</p>
+          <fieldset disabled={rendering} onchange={() => (files = undefined)}>
+            <label>Cadence
+              <select bind:value={exportFps}>
+                {#each [8, 12, 16, 24, 30] as rate}
+                  <option value={rate}>{rate} i/s</option>
+                {/each}
+              </select>
+            </label>
+            <label>Boucle
+              <select bind:value={loopMode}>
+                <option value="pingpong">Aller-retour</option>
+                <option value="forward">Lecture avant</option>
+              </select>
+            </label>
+            <label>Échelle
+              <select bind:value={scale}>
+                {#each [1, 2, 3, 4] as factor}
+                  <option value={factor}>×{factor}</option>
+                {/each}
+              </select>
+            </label>
+          </fieldset>
+          {#if exportError}<p role="alert">{exportError}</p>{/if}
+          <div class="animation-actions">
+            {#if files}
+              {@const result = files}
+              <button onclick={() => download(result.name + '.gif', result.gif)}>GIF animé</button>
+              <button onclick={() => download(result.name + '.png', result.png)}>Planche PNG</button>
+              <button onclick={() => download(result.name + '.json', result.json)}>Atlas JSON</button>
+            {:else}
+              <button disabled={rendering} onclick={generateAnimation}>{rendering ? 'Génération…' : 'Générer'}</button>
+            {/if}
+            <button onclick={() => animationDialog?.close()}>Fermer</button>
+          </div>
+        </dialog>
+        <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={e => {
+          void importFile(e.currentTarget.files?.[0])
+          e.currentTarget.value = ''
+        }} />
       </section>
 
       <aside class="panel">
@@ -477,14 +517,19 @@
     <div class="preset-head">
       <div>
         <h2 id="gallery-title">Petits persos</h2>
-        <p id="gallery-description">Six modèles à personnaliser dans l’atelier.</p>
+        <p id="gallery-description">Choisis un modèle à personnaliser ou lance un tirage au hasard.</p>
       </div>
       <button type="button" onclick={() => galleryDialog?.close()}>Fermer</button>
     </div>
-    <div class="preset-modes" role="group" aria-label="Rendu des modèles">
-      {#each galleryModes as { value, label } (value)}
-        <button type="button" aria-pressed={galleryMode === value} onclick={() => (galleryMode = value)}>{label}</button>
-      {/each}
+    <div class="gallery-tools">
+      <label class="dock-field"><span>Style des modèles</span>
+        <select bind:value={galleryMode}>
+          {#each galleryModes as { value, label } (value)}
+            <option {value}>{label}</option>
+          {/each}
+        </select>
+      </label>
+      <button onclick={surprise}>Surprends-moi</button>
     </div>
     <div class="preset-grid">
       {#each gallery as { preset, image } (preset.id)}
@@ -554,41 +599,6 @@
     border-radius: 50%;
     transition: background 300ms;
   }
-  .render {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.25rem;
-    border-radius: 12px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    margin-left: auto;
-    margin-right: 0.75rem;
-  }
-  .render button {
-    font-size: 0.82rem;
-    padding: 0.35rem 0.75rem;
-    border: none;
-    border-radius: 9px;
-    background: none;
-  }
-  .render button[aria-pressed='true'] {
-    background: var(--ink);
-    color: white;
-  }
-  .render select {
-    font-size: 0.8rem;
-    padding: 0.3rem 0.4rem;
-    border-radius: 8px;
-  }
-  .outline-toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0 0.4rem;
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
   nav {
     display: flex;
     gap: 0.25rem;
@@ -636,7 +646,7 @@
   }
   .studio {
     display: grid;
-    grid-template-columns: 1fr 400px;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
     gap: 1rem;
     padding: 0 1.25rem 1.25rem;
     min-height: 0;
@@ -644,13 +654,13 @@
   .stage {
     position: relative;
     display: grid;
-    grid-template-rows: auto 1fr auto auto;
+    grid-template-rows: auto 1fr auto;
     gap: 1rem;
     padding: 1.25rem;
     border-radius: 24px;
     background: radial-gradient(ellipse at 50% 45%, #ffffff 0%, var(--tint) 70%);
     border: 1px solid var(--line);
-    min-height: 640px;
+    min-height: min(660px, calc(100dvh - 5rem));
     transition: background 400ms;
   }
   /* A sheet of watercolour paper behind the painted look. */
@@ -686,20 +696,48 @@
     color: #b3261e;
     font-size: 0.9rem;
   }
-  .toolbar,
-  .quick {
+  .stage-dock {
+    display: grid;
+    gap: .75rem;
+    width: min(100%, 34rem);
+    justify-self: center;
+    background: rgb(255 255 255 / .8);
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    padding: .8rem;
+  }
+  .dock-fields, .preview-fields, .export-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .55rem;
+  }
+  .dock-field { display: grid; min-width: 0; gap: .26rem; }
+  .dock-field span, .export-note { font-size: .79rem; color: var(--muted); }
+  .dock-field select { width: 100%; min-width: 0; }
+  .toolbar, .gestures, .gallery-tools {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     align-items: center;
-    gap: 0.4rem;
+    gap: .45rem;
   }
-  .player {
-    display: grid;
-    gap: 0.5rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
+  .toolbar { border-top: 1px solid var(--line); padding-top: .75rem; }
+  .toolbar button { flex: 1 1 8rem; min-height: 2.65rem; }
+  .preview-settings summary {
+    display: list-item;
+    list-style: revert;
+    width: fit-content;
+    border: 0;
+    background: none;
+    color: #355063;
+    padding: .35rem .25rem;
   }
+  .preview-fields { padding: .45rem 0 .1rem; }
+  .gestures { grid-column: 1 / -1; }
+  .dialog-heading { display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
+  .export-dialog legend { font-weight: 650; font-size: .9rem; margin-bottom: .45rem; }
+  .export-grid button { min-height: 2.65rem; }
+  dialog .export-background { gap: .4rem; flex-wrap: wrap; font-size: .85rem; }
+  .export-note { margin: 0; }
   button,
   summary,
   select {
@@ -715,33 +753,10 @@
     opacity: 0.45;
     cursor: default;
   }
-  .quick button {
-    font-size: 0.8rem;
-    padding: 0.35rem 0.7rem;
-    border-radius: 999px;
-  }
-  .quick button[aria-pressed='true'] {
-    background: var(--ink);
-    color: white;
-    border-color: var(--ink);
-  }
   .primary {
     background: var(--ink);
     color: white;
     border-color: var(--ink);
-  }
-  .surprise {
-    font-size: 0.95rem;
-    font-weight: 600;
-    padding: 0.6rem 1rem;
-    border-radius: 12px;
-    background: var(--ink);
-    color: white;
-    border-color: var(--ink);
-    box-shadow: 0 6px 20px -8px color-mix(in oklab, var(--ink) 60%, transparent);
-  }
-  .surprise:active {
-    transform: scale(0.97);
   }
   .toggle {
     display: flex;
@@ -787,8 +802,8 @@
     gap: .5rem;
   }
   .preset-head p { margin: .25rem 0 0; color: var(--muted); font-size: .86rem; }
-  .preset-modes { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .85rem; }
-  .preset-modes button[aria-pressed='true'] { background: var(--ink); color: white; }
+  .gallery-tools { justify-content: space-between; align-items: end; margin-block: .85rem; }
+  .gallery-tools button { min-height: 2.45rem; }
   .preset-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -818,40 +833,6 @@
   @media (max-width: 540px) {
     .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  .more {
-    position: relative;
-  }
-  summary {
-    list-style: none;
-  }
-  .menu {
-    position: absolute;
-    z-index: 5;
-    bottom: calc(100% + 0.4rem);
-    right: 0;
-    display: grid;
-    gap: 0.3rem;
-    width: 15rem;
-    padding: 0.5rem;
-    border-radius: 14px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.25);
-  }
-  .menu button {
-    text-align: left;
-    border-color: transparent;
-  }
-  .menu button:hover {
-    background: var(--field);
-  }
-  .menu label {
-    display: grid;
-    gap: 0.25rem;
-    padding: 0.3rem 0.8rem;
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
   .panel {
     padding: 0 1.1rem;
     border-radius: 24px;
@@ -880,27 +861,22 @@
     font-size: 0.88rem;
     box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.4);
   }
+  @media (max-width: 420px) {
+    .brand { font-size: .9rem; }
+    nav button { padding-inline: .55rem; }
+    .toolbar button { font-size: .8rem; padding-inline: .35rem; flex-basis: 7rem; }
+  }
   @media (max-width: 900px) {
     .app,
     .studio {
       /* A wide render toolbar must not determine the width of the page. */
       grid-template-columns: minmax(0, 1fr);
     }
-    .bar,
-    .render {
-      flex-wrap: wrap;
-    }
-    .bar {
-      gap: 0.5rem;
-    }
-    .render {
-      margin: 0;
-      min-width: 0;
-      max-width: 100%;
-    }
-    nav {
-      margin-inline-start: auto;
-    }
+    .bar { gap: .45rem; flex-wrap: wrap; padding: .6rem .75rem; }
+    nav { margin-inline-start: auto; }
+    .studio, .team-main { padding-inline: .75rem; }
+    .stage { padding: .8rem; }
+    .avatar-wrap { padding: .35rem 0; }
     .panel {
       max-height: none;
     }

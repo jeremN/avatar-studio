@@ -117,137 +117,145 @@
     </div>
   </section>
 
-  <section>
-    <h3>Corps</h3>
-    <SurfaceFields bind:surface={character.body.primary} primary {onedit} />
-  </section>
-
-  <section>
-    <h3>Parties <small>{character.body.nodes.length}/16</small></h3>
-    <div class="chips">
-      {#each features as feature (feature.name)}
-        <button class="chip" onclick={() => addFeature(feature.name)}>+ {feature.label}</button>
-      {/each}
-      <button class="chip" onclick={addPart}>+ Forme libre</button>
+  <details>
+    <summary>Corps</summary>
+    <div class="section-fields">
+      <SurfaceFields bind:surface={character.body.primary} primary {onedit} />
     </div>
-    <ul class="parts">
-      {#each character.body.nodes as node, index (index)}
-        <li>
-          <div class="part-head">
-            <button class="part-toggle" aria-expanded={openPart === index} onclick={() => (openPart = openPart === index ? null : index)}>
-              <span class="dot" style:background={node.color ?? character.colors.body}></span>
-              Partie {index + 1} · {typeLabels[node.surface.type] ?? node.surface.type}
-            </button>
-            <button class="icon" title="Dupliquer en miroir" aria-label="Dupliquer en miroir" onclick={() => mirrorPart(index)}>⇋</button>
-            <button class="icon" title="Supprimer" aria-label="Supprimer la partie" onclick={() => removePart(index)}>✕</button>
-          </div>
-          {#if openPart === index}
-            <div class="part-body">
-              <SurfaceFields bind:surface={node.surface} {onedit} />
-              <Slider label="Position x" bind:value={node.position[0]} min={-200} max={200} onchange={onedit} />
-              <Slider label="Position y" bind:value={node.position[1]} min={-200} max={200} onchange={onedit} />
-              <Slider label="Profondeur z" bind:value={node.position[2]} min={-150} max={150} onchange={onedit} />
-              <Slider label="Inclinaison" bind:value={node.rotation[2]} min={-180} max={180} onchange={onedit} />
-              <Slider label="Tour (y)" bind:value={node.rotation[1]} min={-180} max={180} onchange={onedit} />
-              <Slider label="Bascule (x)" bind:value={node.rotation[0]} min={-180} max={180} onchange={onedit} />
-              <div class="row">
-                <span>Couleur propre</span>
-                <input type="checkbox" checked={Boolean(node.color)} onchange={e => {
-                  if (e.currentTarget.checked) node.color = '#ffffff'
-                  else delete node.color
-                  onedit()
-                }} />
-                {#if node.color}
-                  <input type="color" value={node.color} oninput={e => ((node.color = lower(e.currentTarget.value)), onedit())} />
-                {/if}
-              </div>
-              <label class="row">
-                <span>Suit la tête</span>
-                <input type="checkbox" checked={node.followsHead !== false} onchange={e => {
-                  if (e.currentTarget.checked) delete node.followsHead
-                  else node.followsHead = false
-                  onedit()
-                }} />
-              </label>
+  </details>
+
+  <details>
+    <summary>Parties <small>{character.body.nodes.length}/16</small></summary>
+    <div class="section-fields">
+      <div class="chips">
+        {#each features as feature (feature.name)}
+          <button class="chip" onclick={() => addFeature(feature.name)}>+ {feature.label}</button>
+        {/each}
+        <button class="chip" onclick={addPart}>+ Forme libre</button>
+      </div>
+      <ul class="parts">
+        {#each character.body.nodes as node, index (index)}
+          <li>
+            <div class="part-head">
+              <button class="part-toggle" aria-expanded={openPart === index} onclick={() => (openPart = openPart === index ? null : index)}>
+                <span class="dot" style:background={node.color ?? character.colors.body}></span>
+                Partie {index + 1} · {typeLabels[node.surface.type] ?? node.surface.type}
+              </button>
+              <button class="icon" title="Dupliquer en miroir" aria-label="Dupliquer en miroir" onclick={() => mirrorPart(index)}>⇋</button>
+              <button class="icon" title="Supprimer" aria-label="Supprimer la partie" onclick={() => removePart(index)}>✕</button>
             </div>
+            {#if openPart === index}
+              <div class="part-body">
+                <SurfaceFields bind:surface={node.surface} {onedit} />
+                <Slider label="Position x" bind:value={node.position[0]} min={-200} max={200} onchange={onedit} />
+                <Slider label="Position y" bind:value={node.position[1]} min={-200} max={200} onchange={onedit} />
+                <Slider label="Profondeur z" bind:value={node.position[2]} min={-150} max={150} onchange={onedit} />
+                <Slider label="Inclinaison" bind:value={node.rotation[2]} min={-180} max={180} onchange={onedit} />
+                <Slider label="Tour (y)" bind:value={node.rotation[1]} min={-180} max={180} onchange={onedit} />
+                <Slider label="Bascule (x)" bind:value={node.rotation[0]} min={-180} max={180} onchange={onedit} />
+                <div class="row">
+                  <span>Couleur propre</span>
+                  <input type="checkbox" checked={Boolean(node.color)} onchange={e => {
+                    if (e.currentTarget.checked) node.color = '#ffffff'
+                    else delete node.color
+                    onedit()
+                  }} />
+                  {#if node.color}
+                    <input type="color" value={node.color} oninput={e => ((node.color = lower(e.currentTarget.value)), onedit())} />
+                  {/if}
+                </div>
+                <label class="row">
+                  <span>Suit la tête</span>
+                  <input type="checkbox" checked={node.followsHead !== false} onchange={e => {
+                    if (e.currentTarget.checked) delete node.followsHead
+                    else node.followsHead = false
+                    onedit()
+                  }} />
+                </label>
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Visage</summary>
+    <div class="section-fields">
+      <Slider label="Taille des yeux" value={character.face.eyes.width} min={0.6} max={1.6} step={0.01} onchange={setEyeSize} />
+      <Slider label="Écart" bind:value={character.face.eyes.gap} min={0.6} max={1.6} step={0.01} onchange={onedit} />
+      <Slider label="Hauteur" bind:value={character.face.eyes.shiftY} min={-0.6} max={0.6} step={0.01} onchange={onedit} />
+      <Slider label="Perspective" bind:value={character.face.perspective} min={0} max={1.5} step={0.01} onchange={onedit} />
+
+      <label class="row">
+        <span>Nez</span>
+        <input type="checkbox" checked={character.face.nose?.enabled ?? false} onchange={e => toggleNose(e.currentTarget.checked)} />
+      </label>
+      {#if character.face.nose?.enabled}
+        <div class="sub">
+          <label class="row">
+            <span>Forme</span>
+            <select bind:value={character.face.nose.shape} onchange={onedit}>
+              <option value="inverted-triangle">Triangle</option>
+              <option value="ellipse">Ellipse</option>
+              <option value="rounded">Pilule</option>
+            </select>
+          </label>
+          <Slider label="Largeur" bind:value={character.face.nose.width} min={2} max={60} step={0.1} onchange={onedit} />
+          <Slider label="Hauteur" bind:value={character.face.nose.height} min={2} max={60} step={0.1} onchange={onedit} />
+          <Slider label="Position" bind:value={character.face.nose.y} min={-60} max={90} step={0.1} onchange={onedit} />
+        </div>
+      {/if}
+
+      <label class="row">
+        <span>Bouche</span>
+        <input type="checkbox" checked={character.face.mouth?.enabled ?? false} onchange={e => toggleMouth(e.currentTarget.checked)} />
+      </label>
+      {#if character.face.mouth?.enabled}
+        <div class="sub">
+          <label class="row">
+            <span>Forme</span>
+            <select bind:value={character.face.mouth.shape} onchange={onedit}>
+              <option value="curve">Sourire</option>
+              <option value="ellipse">« o »</option>
+              <option value="rounded">Pilule</option>
+              <option value="rounded-triangle">« D »</option>
+            </select>
+          </label>
+          {#if character.face.mouth.shape === 'curve'}
+            <Slider label="Courbe" bind:value={character.face.mouth.curve} min={-100} max={100} step={0.1} onchange={onedit} />
           {/if}
-        </li>
-      {/each}
-    </ul>
-  </section>
+          <Slider label="Largeur" bind:value={character.face.mouth.width} min={2} max={80} step={0.1} onchange={onedit} />
+          <Slider label="Hauteur" bind:value={character.face.mouth.height} min={1} max={60} step={0.1} onchange={onedit} />
+          <Slider label="Position" bind:value={character.face.mouth.y} min={-40} max={100} step={0.1} onchange={onedit} />
+        </div>
+      {/if}
+    </div>
+  </details>
 
-  <section>
-    <h3>Visage</h3>
-    <Slider label="Taille des yeux" value={character.face.eyes.width} min={0.6} max={1.6} step={0.01} onchange={setEyeSize} />
-    <Slider label="Écart" bind:value={character.face.eyes.gap} min={0.6} max={1.6} step={0.01} onchange={onedit} />
-    <Slider label="Hauteur" bind:value={character.face.eyes.shiftY} min={-0.6} max={0.6} step={0.01} onchange={onedit} />
-    <Slider label="Perspective" bind:value={character.face.perspective} min={0} max={1.5} step={0.01} onchange={onedit} />
-
-    <label class="row">
-      <span>Nez</span>
-      <input type="checkbox" checked={character.face.nose?.enabled ?? false} onchange={e => toggleNose(e.currentTarget.checked)} />
-    </label>
-    {#if character.face.nose?.enabled}
-      <div class="sub">
-        <label class="row">
-          <span>Forme</span>
-          <select bind:value={character.face.nose.shape} onchange={onedit}>
-            <option value="inverted-triangle">Triangle</option>
-            <option value="ellipse">Ellipse</option>
-            <option value="rounded">Pilule</option>
-          </select>
-        </label>
-        <Slider label="Largeur" bind:value={character.face.nose.width} min={2} max={60} step={0.1} onchange={onedit} />
-        <Slider label="Hauteur" bind:value={character.face.nose.height} min={2} max={60} step={0.1} onchange={onedit} />
-        <Slider label="Position" bind:value={character.face.nose.y} min={-60} max={90} step={0.1} onchange={onedit} />
-      </div>
-    {/if}
-
-    <label class="row">
-      <span>Bouche</span>
-      <input type="checkbox" checked={character.face.mouth?.enabled ?? false} onchange={e => toggleMouth(e.currentTarget.checked)} />
-    </label>
-    {#if character.face.mouth?.enabled}
-      <div class="sub">
-        <label class="row">
-          <span>Forme</span>
-          <select bind:value={character.face.mouth.shape} onchange={onedit}>
-            <option value="curve">Sourire</option>
-            <option value="ellipse">« o »</option>
-            <option value="rounded">Pilule</option>
-            <option value="rounded-triangle">« D »</option>
-          </select>
-        </label>
-        {#if character.face.mouth.shape === 'curve'}
-          <Slider label="Courbe" bind:value={character.face.mouth.curve} min={-100} max={100} step={0.1} onchange={onedit} />
-        {/if}
-        <Slider label="Largeur" bind:value={character.face.mouth.width} min={2} max={80} step={0.1} onchange={onedit} />
-        <Slider label="Hauteur" bind:value={character.face.mouth.height} min={1} max={60} step={0.1} onchange={onedit} />
-        <Slider label="Position" bind:value={character.face.mouth.y} min={-40} max={100} step={0.1} onchange={onedit} />
-      </div>
-    {/if}
-  </section>
-
-  <section>
-    <h3>Contour</h3>
-    <label class="row">
-      <span>Activé</span>
-      <input type="checkbox" checked={character.style?.outline?.enabled ?? false} onchange={e => toggleOutline(e.currentTarget.checked)} />
-    </label>
-    {#if character.style?.outline?.enabled}
-      <div class="sub">
-        <label class="row">
-          <span>Couleur</span>
-          <input type="color" value={character.style.outline.color} oninput={e => {
-            if (character.style?.outline) character.style.outline.color = lower(e.currentTarget.value)
-            onedit()
-          }} />
-        </label>
-        <Slider label="Épaisseur" bind:value={character.style.outline.width} min={0.5} max={12} step={0.1} onchange={onedit} />
-        <Slider label="Opacité" bind:value={character.style.outline.opacity} min={0} max={1} step={0.01} onchange={onedit} />
-      </div>
-    {/if}
-  </section>
+  <details>
+    <summary>Contour</summary>
+    <div class="section-fields">
+      <label class="row">
+        <span>Activé</span>
+        <input type="checkbox" checked={character.style?.outline?.enabled ?? false} onchange={e => toggleOutline(e.currentTarget.checked)} />
+      </label>
+      {#if character.style?.outline?.enabled}
+        <div class="sub">
+          <label class="row">
+            <span>Couleur</span>
+            <input type="color" value={character.style.outline.color} oninput={e => {
+              if (character.style?.outline) character.style.outline.color = lower(e.currentTarget.value)
+              onedit()
+            }} />
+          </label>
+          <Slider label="Épaisseur" bind:value={character.style.outline.width} min={0.5} max={12} step={0.1} onchange={onedit} />
+          <Slider label="Opacité" bind:value={character.style.outline.opacity} min={0} max={1} step={0.01} onchange={onedit} />
+        </div>
+      {/if}
+    </div>
+  </details>
 </div>
 
 <style>
@@ -261,7 +269,10 @@
     padding: 1rem 0;
     border-bottom: 1px solid var(--line);
   }
-  section:last-child {
+  .section-fields { display: grid; gap: .5rem; padding-top: .55rem; }
+  details { border-bottom: 1px solid var(--line); }
+  summary { cursor: pointer; min-height: 2.65rem; padding: .7rem 0; font-size: .88rem; font-weight: 650; }
+  details:last-child {
     border-bottom: none;
   }
   h3 {
@@ -271,7 +282,7 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
-  h3 small {
+  summary small {
     color: var(--muted);
     font-weight: 500;
     letter-spacing: 0;
@@ -288,6 +299,7 @@
   }
   .text {
     grid-column: span 2;
+    min-width: 0;
     font: inherit;
     padding: 0.35rem 0.5rem;
     border: 1px solid var(--line);
