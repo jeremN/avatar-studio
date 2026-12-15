@@ -129,10 +129,11 @@
       last = now
       // At a low frame rate the motion steps like a sprite's; the engine still runs smoothly.
       sinceDrawn += step
-      // The painted look runs its filter on every frame: 30 a second is plenty for it.
+      // Cap the heavier paint and fur looks without slowing the underlying pose engine.
       const every = pixel?.fps ? 1 / pixel.fps : look === 'fur' ? 1 / 24 : look === 'paint' ? 1 / 30 : 0
       if (sinceDrawn >= every) {
-        sinceDrawn = every ? sinceDrawn % every : 0
+        // The initial draw is immediate, but Infinity modulo the interval would poison the clock.
+        sinceDrawn = every && Number.isFinite(sinceDrawn) ? sinceDrawn % every : 0
         draw()
       }
       if (visible && !reduced) request = requestAnimationFrame(tick)
