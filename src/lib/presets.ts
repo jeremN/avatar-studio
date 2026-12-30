@@ -9,6 +9,7 @@ import {
 } from '@bible-strong/avatar-core'
 
 import { gelPresets } from './gel-characters'
+import { piratePresets } from './pirate-characters'
 
 type Shape = Part['surface']
 type Part = AvatarCharacter['body']['nodes'][number]
@@ -311,10 +312,12 @@ export const characterPresets: readonly CharacterPreset[] = [
   ...plushBotPresets,
   ...objectPresets,
   ...gelPresets.map(preset => ({ ...preset, preferredLook: 'gel' as const })),
+  ...piratePresets.map(preset => ({ ...preset, preferredLook: 'gel' as const })),
 ]
 
 export const presetGroups = [
   { label: 'Gel 3D', ids: gelPresets.map(({ id }): string => id) },
+  { label: 'Équipage pirate', ids: piratePresets.map(({ id }): string => id) },
   { label: 'Objets vivants', ids: objectPresets.map(({ id }) => id) },
   { label: 'Petits persos', ids: characterPresets.slice(0, 6).map(({ id }) => id) },
   { label: 'Robots peluche', ids: plushBotPresets.map(({ id }) => id) },

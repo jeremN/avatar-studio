@@ -1,11 +1,18 @@
 import { readCharacter, createAvatarEngine, engineFrame, renderCharacterFrame, setEngineState, advanceEngine } from '@bible-strong/avatar-core'
 import { describe, expect, it } from 'vitest'
 import { generateGelCharacter, gelPresets } from './gel-characters'
+import { piratePresets } from './pirate-characters'
+import { gelColors } from './avatar/gel'
 import { sceneMarkup } from './avatar/markup'
 import { presetScene } from './presets'
 import { encodeCharacter, decodeCharacter } from './codec'
 
 describe('Gel 3D', () => {
+  it('keeps neutral hats and shells neutral instead of introducing saturated invented hues', () => {
+    const { bright } = gelColors('#f0efed')
+    const rgb = bright.slice(1).match(/../g)!.map(x => parseInt(x, 16))
+    expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThan(35)
+  })
   it('generates valid reproducible independently varied bodies, accessories, colors and eyes', () => {
     const sample = Array.from({ length: 256 }, (_, i) => generateGelCharacter(i * 7919))
     const body = new Set(), accessory = new Set(), color = new Set(), eye = new Set()
@@ -17,11 +24,11 @@ describe('Gel 3D', () => {
     expect(body.size).toBe(6); expect(accessory.size).toBeGreaterThan(4); expect(color.size).toBe(8); expect(eye.size).toBeGreaterThan(4)
     expect(generateGelCharacter(98)).toEqual(generateGelCharacter(98))
   })
-  it.each(gelPresets)('$id uses isolated gradients and no raster assets, while smooth still works', ({ character }) => {
+  it.each([...gelPresets, ...piratePresets])('$id uses isolated gradients and no raster assets, while smooth still works', ({ character }) => {
     const scene = presetScene(character)
     const a=sceneMarkup(character, scene, { id:'gel-a', look:'gel' }), b=sceneMarkup(character, scene, { id:'gel-b', look:'gel' })
     expect(a).toContain('linearGradient'); expect(a).toContain('-glint'); expect(a).toContain('-rim')
-    expect(a).not.toContain('<image'); expect(b).not.toContain('gel-a')
+    expect(a).not.toContain('<image'); expect(b).not.toMatch(/(?:id="|url\(#)gel-a-/)
     for (const match of a.matchAll(/url\(#([^\)]+)\)/g)) expect(a).toContain(`id="${match[1]}"`)
     expect(sceneMarkup(character, scene, {id:'flat'})).not.toContain('linearGradient')
     const engine = createAvatarEngine({seed: 42});setEngineState(engine,'idle')

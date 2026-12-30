@@ -80,3 +80,7 @@ utilise des dégradés SVG de lumière transmise, de reflets et d’ombre douce 
 Le style est disponible pour tous les personnages, sans nouveau moteur ni dépendance. PNG transparent et
 SVG conservent le rendu Gel. Les GIF et planches animées restent disponibles en mode Pixel art, comme
 avant ; un lien de personnage encode la géométrie et les couleurs, tandis que le style reste un réglage local.
+
+La collection **Équipage pirate** rassemble six créations originales inspirées des mangas d’aventure :
+Mistral, Jade, Mangue, Ramille, Safran et Nocturne. Chapeaux, bandanas et accessoires restent des volumes
+éditables dans l’inspecteur. Aucun asset externe ou personnage sous licence n’est intégré.

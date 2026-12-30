@@ -18,6 +18,10 @@ export const gelColors = (color: string) => {
   // Red -> amber, violet -> turquoise, green -> lime. The direction is chosen from the palette
   // rather than adding a second editable color field to every existing character.
   const [r,g,b] = rgbOf(color)
+  if (Math.max(r,g,b) - Math.min(r,g,b) < 28) {
+    const bright = mix(color, '#cad8f3', .34)
+    return { dark: mix(color, '#222943', .27), bright, rim: mix(bright, '#ffffff', .32) }
+  }
   const shift = b > r && b > g ? -55 : r >= g && r >= b ? 42 : -35
   return { dark: mix(color, '#10102e', .48), bright: hueShift(color, shift), rim: mix(hueShift(color, shift), '#fff9df', .42) }
 }
