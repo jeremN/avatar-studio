@@ -110,12 +110,17 @@ export const sceneContent = (
   const plush = look === 'fur'
   const gel = look === 'gel'
   const gelGradients = new Map<string, string>()
+  const gelPaths: string[] = []
   const shadowId = id + '-gel-shadow'
   const gelShadow = gel ? `<radialGradient id="${shadowId}"><stop offset="0" stop-color="${colors.body}" stop-opacity=".47"/><stop offset=".46" stop-color="${colors.body}" stop-opacity=".25"/><stop offset="1" stop-color="${colors.body}" stop-opacity="0"/></radialGradient>` : ''
-  const gelPiece = (d: string, color: string) => {
-    const ref = id + '-gel-' + color.replace('#', '')
-    if (!gelGradients.has(ref)) gelGradients.set(ref, gelMaterialDefs(ref, color))
-    return path(d, { fill: `url(#${ref}-body)` }) + path(d, { fill: `url(#${ref}-rim)` }) + path(d, { fill: `url(#${ref}-glint)` })
+  const gelPiece = (d: string, color: string, accessory = false) => {
+    const ref = id + '-gel-' + (accessory ? 'trim-' : '') + color.replace('#', '')
+    if (!gelGradients.has(ref)) gelGradients.set(ref, gelMaterialDefs(ref, color, accessory))
+    if (!d) return ''
+    const shapeId = id + '-gel-shape-' + gelPaths.length
+    // Share each projected contour across three light passes instead of serializing it three times.
+    gelPaths.push(path(d, { id: shapeId }))
+    return ['body', 'rim', 'glint'].map(pass => `<use href="#${shapeId}" fill="url(#${ref}-${pass})"/>`).join('')
   }
   const fibres = plush && frame && (scene.spinner?.round ?? 0) < .99 ? projectFur(character, frame, furDensity) : null
   const plushGradients = new Map<string,string>()
@@ -178,7 +183,7 @@ export const sceneContent = (
 
   const piece = (d: string, color: string, nodeID: string | null, clip?: string) => {
     if (gel) {
-      const shape = gelPiece(d, color)
+      const shape = gelPiece(d, color, color !== colors.body)
       return clip ? `<g clip-path="${clip}">${shape}</g>` : shape
     }
     if (!plush) return path(d, { fill: paint(color), 'clip-path': clip })
@@ -213,7 +218,7 @@ export const sceneContent = (
   const body =
     shadow + outlineGroup + `<g opacity="${fading}">${back}</g>` + head + face + `<g opacity="${fading}">${front}</g>` + disc
   return (
-    `<defs>${clips.join('')}${[...plushGradients.values()].join('')}${[...gelGradients.values()].join('')}${gelShadow}${glow}${painted ? paintDefs(id, colorsUsed, colors.eyes) : ''}</defs>` +
+    `<defs>${clips.join('')}${[...plushGradients.values()].join('')}${[...gelGradients.values()].join('')}${gelPaths.join('')}${gelShadow}${glow}${painted ? paintDefs(id, colorsUsed, colors.eyes) : ''}</defs>` +
     marks +
     `<g transform="matrix(${transform.join(' ')})" opacity="${scene.opacity}">` +
     (painted ? `<g filter="url(#${id}-paint)">${body}</g>` : body) +
