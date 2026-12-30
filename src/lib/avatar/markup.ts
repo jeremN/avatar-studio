@@ -9,6 +9,7 @@ import {
   type CharacterScene,
 } from '@bible-strong/avatar-core'
 import { lightOf, mix, shadeOf } from './colors'
+import { gelMaterialDefs } from './gel'
 import { projectFur, type FurFrame } from './fur'
 
 // One picture of a character, as a string of SVG. The live avatar, the gallery and the exports all
@@ -27,7 +28,7 @@ const path = (d: string, attrs: Record<string, string | number | undefined> = {}
 }
 
 /** How a scene is drawn: flat shapes, or painted by hand. */
-export type Look = 'smooth' | 'paint' | 'fur'
+export type Look = 'smooth' | 'paint' | 'fur' | 'gel'
 
 /**
  * The painted look, after the watercolour, impressionist style of games such as Skyward Sword:
@@ -107,6 +108,15 @@ export const sceneContent = (
   const { geometry, colors, bodyColors, transform, spinner } = scene
   const painted = look === 'paint'
   const plush = look === 'fur'
+  const gel = look === 'gel'
+  const gelGradients = new Map<string, string>()
+  const shadowId = id + '-gel-shadow'
+  const gelShadow = gel ? `<radialGradient id="${shadowId}"><stop offset="0" stop-color="${colors.body}" stop-opacity=".47"/><stop offset=".46" stop-color="${colors.body}" stop-opacity=".25"/><stop offset="1" stop-color="${colors.body}" stop-opacity="0"/></radialGradient>` : ''
+  const gelPiece = (d: string, color: string) => {
+    const ref = id + '-gel-' + color.replace('#', '')
+    if (!gelGradients.has(ref)) gelGradients.set(ref, gelMaterialDefs(ref, color))
+    return path(d, { fill: `url(#${ref}-body)` }) + path(d, { fill: `url(#${ref}-rim)` }) + path(d, { fill: `url(#${ref}-glint)` })
+  }
   const fibres = plush && frame && (scene.spinner?.round ?? 0) < .99 ? projectFur(character, frame, furDensity) : null
   const plushGradients = new Map<string,string>()
   const material = (color: string, soft: boolean) => {
@@ -167,6 +177,10 @@ export const sceneContent = (
     : ''
 
   const piece = (d: string, color: string, nodeID: string | null, clip?: string) => {
+    if (gel) {
+      const shape = gelPiece(d, color)
+      return clip ? `<g clip-path="${clip}">${shape}</g>` : shape
+    }
     if (!plush) return path(d, { fill: paint(color), 'clip-path': clip })
     const fur = nodeID ? fibres?.parts.get(nodeID) : undefined
     const shape = path(d, { fill: material(color, !!fur) })
@@ -189,15 +203,17 @@ export const sceneContent = (
     eyes + path(geometry.nosePath) + path(geometry.mouthPath) +
     '</g>'
 
-  const head = round >= 0.999 ? '' : path(geometry.headPath, { fill: material(colors.body, !!fibres?.primary) }) + (fibres?.primary?.svg ?? '')
-  const disc = spinner && round > 0 ? path(spinner.disc, { fill: paint(colors.body), opacity: round }) : ''
+  const head = round >= 0.999 ? '' : gel ? gelPiece(geometry.headPath, colors.body) : path(geometry.headPath, { fill: material(colors.body, !!fibres?.primary) }) + (fibres?.primary?.svg ?? '')
+  const disc = spinner && round > 0 ? gel ? `<g opacity="${round}">${gelPiece(spinner.disc, colors.body)}</g>` : path(spinner.disc, { fill: paint(colors.body), opacity: round }) : ''
 
   // The paint filter sits inside the moved group, so the strokes move with the body rather than
   // the body sliding under a fixed texture.
+  const primary = character.body.primary
+  const shadow = gel && round < .99 ? `<ellipse cx="0" cy="${primary.height / 2 + 11}" rx="${primary.width * .38}" ry="${primary.width * .075}" fill="url(#${shadowId})" opacity="${fading}"/>` : ''
   const body =
-    outlineGroup + `<g opacity="${fading}">${back}</g>` + head + face + `<g opacity="${fading}">${front}</g>` + disc
+    shadow + outlineGroup + `<g opacity="${fading}">${back}</g>` + head + face + `<g opacity="${fading}">${front}</g>` + disc
   return (
-    `<defs>${clips.join('')}${[...plushGradients.values()].join('')}${glow}${painted ? paintDefs(id, colorsUsed, colors.eyes) : ''}</defs>` +
+    `<defs>${clips.join('')}${[...plushGradients.values()].join('')}${[...gelGradients.values()].join('')}${gelShadow}${glow}${painted ? paintDefs(id, colorsUsed, colors.eyes) : ''}</defs>` +
     marks +
     `<g transform="matrix(${transform.join(' ')})" opacity="${scene.opacity}">` +
     (painted ? `<g filter="url(#${id}-paint)">${body}</g>` : body) +

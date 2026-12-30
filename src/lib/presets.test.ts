@@ -16,6 +16,7 @@ describe('the Petits persos collection', () => {
       'bulle', 'octet', 'mochi', 'pollen', 'miso', 'brume',
       'caramel', 'sesame', 'mousse', 'myosotis',
       'luciole', 'bobine', 'pistil',
+      'rubis', 'azur', 'pepino', 'solstice', 'cristal', 'zest',
     ])
   })
 

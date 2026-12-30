@@ -7,7 +7,7 @@ import { defaultPixelSettings, type PixelSettings } from './avatar/pixel'
 const KEY = 'avatar-studio:render'
 
 class Render {
-  mode = $state<'vector' | 'pixel' | 'paint' | 'fur'>('vector')
+  mode = $state<'vector' | 'pixel' | 'paint' | 'fur' | 'gel'>('vector')
   pixelSettings = $state<PixelSettings>({ ...defaultPixelSettings })
 
   /** What an avatar takes as its `pixel` prop. */
@@ -17,13 +17,13 @@ class Render {
 
   /** What an avatar takes as its `look` prop. */
   get look(): Look {
-    return this.mode === 'fur' || this.mode === 'paint' ? this.mode : 'smooth'
+    return this.mode === 'fur' || this.mode === 'paint' || this.mode === 'gel' ? this.mode : 'smooth'
   }
 
   init() {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-      if (['vector', 'pixel', 'paint', 'fur'].includes(saved?.mode)) this.mode = saved.mode
+      if (['vector', 'pixel', 'paint', 'fur', 'gel'].includes(saved?.mode)) this.mode = saved.mode
       if (saved?.pixel) this.pixelSettings = { ...defaultPixelSettings, ...saved.pixel }
     } catch {
       // Keep the defaults.

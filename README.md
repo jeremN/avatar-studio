@@ -71,3 +71,12 @@ Voir la [documentation GitHub Pages](https://docs.github.com/fr/pages/getting-st
 | `src/lib/exporting.ts`          | Presse‑papiers (PNG, SVG) et fichiers                                 |
 | `src/lib/team.svelte.ts`        | L'équipe, gardée dans `localStorage`                                  |
 | `src/lib/ui/*`                  | Inspecteur, champs de forme, vue Équipe                               |
+
+### Gel 3D
+
+La galerie **Gel 3D** contient six personnages originaux (Rubis, Azur, Pépino, Solstice, Cristal et Zest).
+Le bouton « Mélanger Gel 3D » combine formes, palettes, expressions et accessoires compatibles ; le rendu
+utilise des dégradés SVG de lumière transmise, de reflets et d’ombre douce sur les volumes déjà animés.
+Le style est disponible pour tous les personnages, sans nouveau moteur ni dépendance. PNG transparent et
+SVG conservent le rendu Gel. Les GIF et planches animées restent disponibles en mode Pixel art, comme
+avant ; un lien de personnage encode la géométrie et les couleurs, tandis que le style reste un réglage local.

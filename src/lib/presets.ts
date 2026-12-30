@@ -8,6 +8,8 @@ import {
   type AvatarCharacter,
 } from '@bible-strong/avatar-core'
 
+import { gelPresets } from './gel-characters'
+
 type Shape = Part['surface']
 type Part = AvatarCharacter['body']['nodes'][number]
 type Hex = `#${string}`
@@ -16,6 +18,7 @@ export type CharacterPreset = {
   id: string
   description: string
   character: AvatarCharacter
+  preferredLook?: 'gel'
 }
 
 const oval = (width: number, height: number, depth: number): Shape =>
@@ -307,9 +310,11 @@ export const characterPresets: readonly CharacterPreset[] = [
   },
   ...plushBotPresets,
   ...objectPresets,
+  ...gelPresets.map(preset => ({ ...preset, preferredLook: 'gel' as const })),
 ]
 
 export const presetGroups = [
+  { label: 'Gel 3D', ids: gelPresets.map(({ id }): string => id) },
   { label: 'Objets vivants', ids: objectPresets.map(({ id }) => id) },
   { label: 'Petits persos', ids: characterPresets.slice(0, 6).map(({ id }) => id) },
   { label: 'Robots peluche', ids: plushBotPresets.map(({ id }) => id) },
