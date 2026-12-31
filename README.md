@@ -86,3 +86,14 @@ avant ; un lien de personnage encode la géométrie et les couleurs, tandis que 
 La collection **Équipage pirate** rassemble six créations originales inspirées des mangas d’aventure :
 Mistral, Jade, Mangue, Ramille, Safran et Nocturne. Visages, coiffures, bijoux et accessoires restent des volumes
 éditables dans l’inspecteur. Aucun asset externe ou personnage sous licence n’est intégré.
+
+### Galets de verre
+
+Le matériau **Verre opalin** est un rendu SVG indépendant du Gel 3D : lumière diffusée à travers
+la matière, caustique colorée, reflet nacré et liseré lumineux suivant les contours animés.
+Six modèles « Galets de verre » sont proposés : Nacre, Ambre, Équinoxe, Ardoise, Améthyste et
+Éclipse. Ardoise et Améthyste portent des montures constituées de volumes modifiables dans
+l'inspecteur. « Au hasard » respecte le mode Verre opalin et combine six formes, huit palettes
+et plusieurs expressions. Les PNG transparents et SVG conservent le matériau ; GIF et planches
+restent en Pixel art. Comme pour les autres rendus, le choix du matériau est local au navigateur
+et le lien contient la géométrie et les couleurs. Aucun visuel externe n'est intégré.

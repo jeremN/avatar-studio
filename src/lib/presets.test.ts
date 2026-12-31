@@ -18,6 +18,7 @@ describe('the Petits persos collection', () => {
       'luciole', 'bobine', 'pistil',
       'rubis', 'azur', 'pepino', 'solstice', 'cristal', 'zest',
       'mistral', 'jade-bretteur', 'mangue', 'ramille', 'safran', 'nocturne',
+      'nacre', 'ambre-opale', 'equinoxe', 'ardoise-verre', 'amethyste', 'eclipse',
     ])
   })
 

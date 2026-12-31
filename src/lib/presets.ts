@@ -10,6 +10,7 @@ import {
 
 import { gelPresets } from './gel-characters'
 import { piratePresets } from './pirate-characters'
+import { glassPresets } from './glass-characters'
 
 type Shape = Part['surface']
 type Part = AvatarCharacter['body']['nodes'][number]
@@ -19,7 +20,7 @@ export type CharacterPreset = {
   id: string
   description: string
   character: AvatarCharacter
-  preferredLook?: 'gel'
+  preferredLook?: 'gel' | 'glass'
 }
 
 const oval = (width: number, height: number, depth: number): Shape =>
@@ -313,9 +314,11 @@ export const characterPresets: readonly CharacterPreset[] = [
   ...objectPresets,
   ...gelPresets.map(preset => ({ ...preset, preferredLook: 'gel' as const })),
   ...piratePresets.map(preset => ({ ...preset, preferredLook: 'gel' as const })),
+  ...glassPresets.map(preset => ({ ...preset, preferredLook: 'glass' as const })),
 ]
 
 export const presetGroups = [
+  { label: 'Galets de verre', ids: glassPresets.map(({ id }): string => id) },
   { label: 'Gel 3D', ids: gelPresets.map(({ id }): string => id) },
   { label: 'Équipage pirate', ids: piratePresets.map(({ id }): string => id) },
   { label: 'Objets vivants', ids: objectPresets.map(({ id }) => id) },
