@@ -12,6 +12,8 @@ import { lightOf, mix, shadeOf } from './colors'
 import { gelMaterialDefs } from './gel'
 import { glassMaterialDefs, glassPasses } from './glass'
 import { projectFur, type FurFrame } from './fur'
+import type { NativeLook } from '../materials'
+import { extraMaterial, isExtraLook } from './textile'
 
 // One picture of a character, as a string of SVG. The live avatar, the gallery and the exports all
 // draw through it, so what you copy is exactly what you see.
@@ -29,7 +31,7 @@ const path = (d: string, attrs: Record<string, string | number | undefined> = {}
 }
 
 /** How a scene is drawn: flat shapes, or painted by hand. */
-export type Look = 'smooth' | 'paint' | 'fur' | 'gel' | 'glass'
+export type Look = NativeLook
 
 /**
  * The painted look, after the watercolour, impressionist style of games such as Skyward Sword:
@@ -108,7 +110,7 @@ export const sceneContent = (
 ) => {
   const { geometry, colors, bodyColors, transform, spinner } = scene
   const painted = look === 'paint'
-  const plush = look === 'fur'
+  const plush = look === 'fur' || look === 'fuzz'
   const gel = look === 'gel'
   const glass = look === 'glass'
   const translucent = gel || glass
@@ -129,7 +131,7 @@ export const sceneContent = (
     // The thin bright bevel traces the actual moving silhouette, not its bounding box.
     return lit + (glass && !accessory ? `<g clip-path="url(#${shapeId}-bevel)"><use href="#${shapeId}" fill="none" stroke="url(#${ref}-bevel)" stroke-width="7" opacity=".61"/><use href="#${shapeId}" fill="none" stroke="#f4fbff" stroke-width="1.8" opacity=".72"/></g>` : '')
   }
-  const fibres = plush && frame && (scene.spinner?.round ?? 0) < .99 ? projectFur(character, frame, furDensity) : null
+  const fibres = plush && frame && (scene.spinner?.round ?? 0) < .99 ? projectFur(character, frame, furDensity, look === 'fuzz' ? 'fuzz' : 'fur') : null
   const plushGradients = new Map<string,string>()
   const material = (color: string, soft: boolean) => {
     if (!plush) return paint(color)
@@ -188,12 +190,24 @@ export const sceneContent = (
       '</g>'
     : ''
 
+  const finishDefs = new Map<string,string>()
+  const finishPiece = (d:string,color:string) => {
+    if(!isExtraLook(look)) return path(d,{fill:paint(color)})
+    const ref=id+'-finish-'+color.slice(1)
+    const m=extraMaterial(ref,color,look)
+    finishDefs.set(ref,m.defs)
+    return path(d,{fill:m.fill,stroke:m.stroke,'stroke-width':m.width,'stroke-linejoin':'round'}) +
+      (m.overlay ? path(d,{fill:m.overlay}) : '')
+  }
   const piece = (d: string, color: string, nodeID: string | null, clip?: string) => {
     if (translucent) {
       const shape = gelPiece(d, color, color !== colors.body)
       return clip ? `<g clip-path="${clip}">${shape}</g>` : shape
     }
-    if (!plush) return path(d, { fill: paint(color), 'clip-path': clip })
+    if (!plush) {
+      const shape=finishPiece(d,color)
+      return clip ? `<g clip-path="${clip}">${shape}</g>` : shape
+    }
     const fur = nodeID ? fibres?.parts.get(nodeID) : undefined
     const shape = path(d, { fill: material(color, !!fur) })
     const drawn = shape + (fur?.svg ?? '')
@@ -215,8 +229,8 @@ export const sceneContent = (
     eyes + path(geometry.nosePath) + path(geometry.mouthPath) +
     '</g>'
 
-  const head = round >= 0.999 ? '' : translucent ? gelPiece(geometry.headPath, colors.body) : path(geometry.headPath, { fill: material(colors.body, !!fibres?.primary) }) + (fibres?.primary?.svg ?? '')
-  const disc = spinner && round > 0 ? translucent ? `<g opacity="${round}">${gelPiece(spinner.disc, colors.body)}</g>` : path(spinner.disc, { fill: paint(colors.body), opacity: round }) : ''
+  const head = round >= 0.999 ? '' : translucent ? gelPiece(geometry.headPath, colors.body) : plush ? path(geometry.headPath, { fill: material(colors.body, !!fibres?.primary) }) + (fibres?.primary?.svg ?? '') : finishPiece(geometry.headPath,colors.body)
+  const disc = spinner && round > 0 ? translucent ? `<g opacity="${round}">${gelPiece(spinner.disc, colors.body)}</g>` : `<g opacity="${round}">${finishPiece(spinner.disc,colors.body)}</g>` : ''
 
   // The paint filter sits inside the moved group, so the strokes move with the body rather than
   // the body sliding under a fixed texture.
@@ -225,7 +239,7 @@ export const sceneContent = (
   const body =
     shadow + outlineGroup + `<g opacity="${fading}">${back}</g>` + head + face + `<g opacity="${fading}">${front}</g>` + disc
   return (
-    `<defs>${clips.join('')}${[...plushGradients.values()].join('')}${[...gelGradients.values()].join('')}${gelPaths.join('')}${gelShadow}${glow}${painted ? paintDefs(id, colorsUsed, colors.eyes) : ''}</defs>` +
+    `<defs>${clips.join('')}${[...finishDefs.values()].join('')}${[...plushGradients.values()].join('')}${[...gelGradients.values()].join('')}${gelPaths.join('')}${gelShadow}${glow}${painted ? paintDefs(id, colorsUsed, colors.eyes) : ''}</defs>` +
     marks +
     `<g transform="matrix(${transform.join(' ')})" opacity="${scene.opacity}">` +
     (painted ? `<g filter="url(#${id}-paint)">${body}</g>` : body) +

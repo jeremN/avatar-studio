@@ -65,7 +65,7 @@ Voir la [documentation GitHub Pages](https://docs.github.com/fr/pages/getting-st
 | `src/lib/avatar/markup.ts`      | Une scène du moteur → SVG (utilisé par l'affichage et les exports)    |
 | `src/lib/avatar/Avatar.svelte`  | Avatar animé : boucle du moteur, état, visage, gestes, regard         |
 | `src/lib/avatar/pixel.ts`      | Rendu pixel art : grille, couleurs, contour, export PNG/SVG nets      |
-| `src/lib/render.svelte.ts`      | Choix du rendu (lisse / pixel art), gardé dans le navigateur          |
+| `src/lib/render.svelte.ts`      | Choix de la matière, indépendant du personnage          |
 | `src/lib/random.ts`             | Tirage d'un personnage / d'une équipe à partir d'une graine           |
 | `src/lib/codec.ts`              | Liens courts : encodage binaire d'un personnage et lecture de l'URL   |
 | `src/lib/exporting.ts`          | Presse‑papiers (PNG, SVG) et fichiers                                 |
@@ -81,7 +81,7 @@ L'atelier historique, son format et ses exports pixel restent indépendants. Le 
 conserve le personnage natif courant, sans convertir le corps entre moteurs.
 
 - 18 silhouettes, 6 types d'yeux, 16 palettes, couleurs personnalisées et dégradé bicolore.
-- 9 matières (brillant, mat, nacre, verre, aplat, contour, peluche, crochet, duvet).
+- 11 matières communes aux deux ateliers : lisse, mat, Gel 3D, verre, nacre, peluche 3D, duvet, crochet, peint et contour, ainsi que Pixel art. Les neuf matières Botijo natives sont conservées ; les filtres Peint et Pixel art sont des adaptateurs SVG du Studio (y compris les SVG animés).
 - 25 états, 9 gestes, badges, vitesse, regard, réaction au toucher, aperçu aux tailles de chat.
 - Sculpture interactive en volumes fusionnés, contour JSON ou rayons ; formes personnalisées
   conservées dans le JSON du projet et dans le lien complet.
@@ -94,20 +94,36 @@ conserve le personnage natif courant, sans convertir le corps entre moteurs.
   GitHub Pages reste entièrement statique : le lien du studio ouvre le modèle, ce n'est pas
   une route serveur SVG. Les exports SVG n'ont pas besoin du serveur.
 
-Ce moteur conserve son schéma séparé et sa propre configuration locale. Les changements de matières
-ne modifient pas les autres personnages ni les équipes de l'atelier natif.
+Les deux moteurs conservent leurs données et leur géométrie propres. Un modèle n'est plus verrouillé à sa matière
+d'origine : les vignettes du modèle, l'aperçu et les exports dessinent la matière choisie. Les familles de matières
+sont communes ; les implémentations adaptées aux deux moteurs ne sont pas des shaders identiques. Chaque atelier
+conserve sa matière locale. Les SVG et PNG suivent le rendu actif ; les JSON Botijo portent la matière (y compris
+Peint et Pixel art). Les snippets des deux filtres additionnels incluent les définitions SVG nécessaires.
+
+Un lien partagé Formes libres reste un aperçu éditable, distinct du brouillon local, jusqu'à l'adoption explicite.
+Les liens natifs nouveaux portent la matière et, pour Pixel art, les réglages de résolution, contour, ombrage et
+cadence. Les liens historiques sans ces paramètres restent lisibles. Le JSON natif reste le format géométrique
+de l'avatar-core.
+
+### Interface
+
+Le Studio reprend quelques principes du [playground Botijo](https://zamarrowski.github.io/botijo/) : grande
+prévisualisation à gauche, couleur d'ambiance liée au personnage, onglets en pilules, éditeur clair à droite
+avec vignettes réelles, état et matière séparés. Sur mobile, une petite prévisualisation reste dans l'en-tête
+de l'éditeur pendant le défilement. Les exportations, l'équipe, les gestes, la sculpture et les réglages
+avancés restent accessibles. La police Gabarito est hébergée localement sous [OFL 1.1](static/licenses/Gabarito-OFL.txt).
 
 
 ### Gel 3D
 
-La galerie **Gel 3D** contient six personnages originaux (Rubis, Azur, Pépino, Solstice, Cristal et Zest).
-Le bouton « Mélanger Gel 3D » combine formes, palettes, expressions et accessoires compatibles ; le rendu
+La collection **Formes gel** contient six personnages originaux (Rubis, Azur, Pépino, Solstice, Cristal et Zest).
+Le bouton « Mélanger les formes » combine formes, palettes, expressions et accessoires compatibles ; le rendu
 utilise des dégradés SVG de lumière transmise, de reflets et d’ombre douce sur les volumes déjà animés.
 Le style est disponible pour tous les personnages, sans nouveau moteur ni dépendance. Les accessoires
 contrastent avec le gel grâce à des reflets plus sobres ; les passes lumineuses réutilisent les mêmes tracés
 SVG et l’aperçu Gel est plafonné à 30 images/s sans ralentir la pose de l’avatar. PNG transparent et
 SVG conservent le rendu Gel. Les GIF et planches animées restent disponibles en mode Pixel art, comme
-avant ; un lien de personnage encode la géométrie et les couleurs, tandis que le style reste un réglage local.
+avant ; le lien de personnage encode aussi la matière choisie.
 
 La collection **Équipage pirate** rassemble six créations originales inspirées des mangas d’aventure :
 Mistral, Jade, Mangue, Ramille, Safran et Nocturne. Visages, coiffures, bijoux et accessoires restent des volumes
@@ -117,9 +133,9 @@ Mistral, Jade, Mangue, Ramille, Safran et Nocturne. Visages, coiffures, bijoux e
 
 Le matériau **Verre opalin** est un rendu SVG indépendant du Gel 3D : lumière diffusée à travers
 la matière, caustique colorée, reflet nacré et liseré lumineux suivant les contours animés.
-Six modèles « Galets de verre » sont proposés : Nacre, Ambre, Équinoxe, Ardoise, Améthyste et
+Six modèles « Galets » sont proposés : Nacre, Ambre, Équinoxe, Ardoise, Améthyste et
 Éclipse. Ardoise et Améthyste portent des montures constituées de volumes modifiables dans
 l'inspecteur. « Au hasard » respecte le mode Verre opalin et combine six formes, huit palettes
 et plusieurs expressions. Les PNG transparents et SVG conservent le matériau ; GIF et planches
 restent en Pixel art. Comme pour les autres rendus, le choix du matériau est local au navigateur
-et le lien contient la géométrie et les couleurs. Aucun visuel externe n'est intégré.
+et le lien contient la géométrie, les couleurs et la matière. Aucun visuel externe n'est intégré.

@@ -11,6 +11,7 @@ import {
 import { gelPresets } from './gel-characters'
 import { piratePresets } from './pirate-characters'
 import { glassPresets } from './glass-characters'
+import type { Material } from './materials'
 
 type Shape = Part['surface']
 type Part = AvatarCharacter['body']['nodes'][number]
@@ -20,7 +21,7 @@ export type CharacterPreset = {
   id: string
   description: string
   character: AvatarCharacter
-  preferredLook?: 'gel' | 'glass'
+  preferredLook?: Material
 }
 
 const oval = (width: number, height: number, depth: number): Shape =>
@@ -310,7 +311,7 @@ export const characterPresets: readonly CharacterPreset[] = [
       face: face(1.07, 1.03, .94, -.17, 47),
     },
   },
-  ...plushBotPresets,
+  ...plushBotPresets.map(preset=>({...preset,preferredLook:'fur' as const})),
   ...objectPresets,
   ...gelPresets.map(preset => ({ ...preset, preferredLook: 'gel' as const })),
   ...piratePresets.map(preset => ({ ...preset, preferredLook: 'gel' as const })),
@@ -318,12 +319,12 @@ export const characterPresets: readonly CharacterPreset[] = [
 ]
 
 export const presetGroups = [
-  { label: 'Galets de verre', ids: glassPresets.map(({ id }): string => id) },
-  { label: 'Gel 3D', ids: gelPresets.map(({ id }): string => id) },
+  { label: 'Galets', ids: glassPresets.map(({ id }): string => id) },
+  { label: 'Formes gel', ids: gelPresets.map(({ id }): string => id) },
   { label: 'Équipage pirate', ids: piratePresets.map(({ id }): string => id) },
   { label: 'Objets vivants', ids: objectPresets.map(({ id }) => id) },
   { label: 'Petits persos', ids: characterPresets.slice(0, 6).map(({ id }) => id) },
-  { label: 'Robots peluche', ids: plushBotPresets.map(({ id }) => id) },
+  { label: 'Robots', ids: plushBotPresets.map(({ id }) => id) },
 ] as const
 
 /** Compare the designs at the same scale and angle, without random idle turns. */

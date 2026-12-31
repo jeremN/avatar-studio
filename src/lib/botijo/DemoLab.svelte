@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
-  import { Botijo } from 'botijo/svelte'
+  import StyledBotijo from './StyledBotijo.svelte'
+  import type { StudioFinish } from '../materials'
   import type { BotijoOptions,State } from 'botijo'
-  let {options}:{options:BotijoOptions}=$props()
+  let {options,studioFinish}:{options:BotijoOptions;studioFinish:StudioFinish}=$props()
   const modes=[['chat','Agent'],['login','Connexion'],['file','Transfert'],['meeting','Réunion'],['tasks','Tâches'],['rating','Avis'],['tour','Guide']] as const
   type Mode=typeof modes[number][0]
   let mode=$state<Mode>('chat')
   let demoState=$state<State>('idle')
-  let bot:Botijo|undefined=$state()
+  let bot:StyledBotijo|undefined=$state()
   let input=$state('')
   let status=$state('Pose une question à ton agent de démonstration.')
   let waiting=$state(false)
@@ -39,11 +40,11 @@
 <div class="demo">
   {#if mode==='meeting'}
     <div class="participants">
-      {#each people as name}<button class="person" aria-label={name} aria-pressed={speaker===name} onclick={()=>{speaker=name}}><Botijo {...options} name={name} state={speaker===name?'speaking':'listening'} shape={undefined} eyes={undefined} color={undefined} size={64} level={speaker===name ? .75 : 0}/><small>{name}</small></button>{/each}
+      {#each people as name}<button class="person" aria-label={name} aria-pressed={speaker===name} onclick={()=>{speaker=name}}><StyledBotijo {studioFinish} {...options} name={name} state={speaker===name?'speaking':'listening'} shape={undefined} eyes={undefined} color={undefined} size={64} level={speaker===name ? .75 : 0}/><small>{name}</small></button>{/each}
     </div><p>{speaker} parle. Les autres écoutent.</p>
   {:else}
     <div class="status">
-      <Botijo {...options} bind:this={bot} state={demoState} size={85} follow={false} animate={true} level={demoState==='speaking' ? .65 : 0}/>
+      <StyledBotijo {studioFinish} {...options} bind:this={bot} state={demoState} size={85} follow={false} animate={true} level={demoState==='speaking' ? .65 : 0}/>
       <div><b>{modes.find(([key])=>key===mode)?.[1]}</b><p>{status||'Démonstration locale'}</p></div>
     </div>
     {#if mode==='chat'}
