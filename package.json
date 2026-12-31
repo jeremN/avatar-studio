@@ -14,7 +14,8 @@
     "prepare": "svelte-kit sync || echo \"\""
   },
   "dependencies": {
-    "@bible-strong/avatar-core": "^1.2.1"
+    "@bible-strong/avatar-core": "^1.2.1",
+    "botijo": "0.4.0"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.1",

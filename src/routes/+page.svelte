@@ -28,7 +28,7 @@
   let seed = $state<number | null>(firstSeed)
   /** The team member being edited, if the character came from the team. */
   let editingId = $state<string | null>(null)
-  let view = $state<'studio' | 'team'>('studio')
+  let view = $state<'studio' | 'team' | 'botijo'>('studio')
   let shared = $state<AvatarCharacter[] | null>(null)
 
   let playing = $state('idle')
@@ -175,12 +175,35 @@
   }
 
   // ---- address ----
-  const readAddress = () => {
+  // Keep the native draft in memory while switching engines, and its exact
+  // link in session storage when opening or reloading a Botijo share.
+  const nativeReturnKey = 'avatar-studio:native-return'
+  const openBotijo = () => {
+    if (link) {
+      try { sessionStorage.setItem(nativeReturnKey, '#' + link) } catch { /* Optional. */ }
+    }
+    view = 'botijo'
+    if (!location.hash.startsWith('#botijo')) history.replaceState(history.state, '', '#botijo')
+  }
+  const readAddress = (initial = false) => {
+    if (location.hash === '#botijo' || location.hash.startsWith('#botijo=')) {
+      if (initial) {
+        try {
+          const saved = parseLink(sessionStorage.getItem(nativeReturnKey) ?? '')
+          if (saved?.kind === 'seed') load(generateCharacter(saved.seed), saved.seed)
+          else if (saved?.kind === 'character') load(decodeCharacter(saved.code))
+        } catch { /* A missing saved draft is not fatal. */ }
+      } else if (view !== 'botijo' && link) {
+        try { sessionStorage.setItem(nativeReturnKey, '#' + link) } catch { /* Optional. */ }
+      }
+      view = 'botijo'
+      return
+    }
     const target = parseLink(location.hash)
     if (!target) return
     try {
-      if (target.kind === 'seed') load(generateCharacter(target.seed), target.seed)
-      else if (target.kind === 'character') load(decodeCharacter(target.code))
+      if (target.kind === 'seed') { load(generateCharacter(target.seed), target.seed); view = 'studio' }
+      else if (target.kind === 'character') { load(decodeCharacter(target.code)); view = 'studio' }
       else {
         shared = target.codes.map(decodeCharacter)
         view = 'team'
@@ -204,9 +227,9 @@
   onMount(() => {
     team.init()
     render.init()
-    readAddress()
+    readAddress(true)
     const onHash = () => {
-      if (location.hash !== lastWritten) readAddress()
+      if (view === 'botijo' || location.hash !== lastWritten) readAddress()
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -338,6 +361,7 @@
     </div>
     <nav>
       <button aria-pressed={view === 'studio'} onclick={() => (view = 'studio')}>Atelier</button>
+      <button aria-pressed={view === 'botijo'} onclick={openBotijo}>Formes libres</button>
       <button aria-pressed={view === 'team'} onclick={() => (view = 'team')}>
         Équipe <span class="count">{team.members.length}</span>
       </button>
@@ -571,10 +595,18 @@
         {/if}
       </aside>
     </main>
-  {:else}
+  {:else if view === 'team'}
     <main class="team-main">
       <TeamView onopen={openMember} ongenerate={generateTeamNow} onshare={shareTeam} onexport={exportTeam} />
     </main>
+  {:else}
+    {#await import('#lib/botijo/Workshop.svelte')}
+      <p class="botijo-loading">Ouverture de l’atelier de formes libres…</p>
+    {:then module}
+      <module.default />
+    {:catch error}
+      <p class="botijo-loading" role="alert">Atelier indisponible : {error.message}</p>
+    {/await}
   {/if}
 
   {#if toast}
@@ -610,6 +642,7 @@
     display: grid;
     grid-template-rows: auto auto 1fr;
   }
+  .botijo-loading { padding: 2rem; text-align: center; color: var(--muted); }
   .bar {
     display: flex;
     align-items: center;
