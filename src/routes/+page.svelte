@@ -12,6 +12,7 @@
   import Avatar from '#lib/avatar/Avatar.svelte'
   import { decodeCharacter, encodeCharacter, linkOf, parseLink } from '#lib/codec.js'
   import { copyPng, copySvg, download, downloadCharacter, fileNameOf } from '#lib/exporting.js'
+  import { generateGelCharacter } from '#lib/gel-characters.js'
   import { generateCharacter, generateTeam, randomSeed } from '#lib/random.js'
   import { team } from '#lib/team.svelte.js'
   import { render } from '#lib/render.svelte.js'
@@ -75,6 +76,7 @@
     { value: 'pixel', label: 'Pixel art' },
     { value: 'paint', label: 'Peint' },
     { value: 'fur', label: 'Peluche 3D' },
+    { value: 'gel', label: 'Gel 3D' },
   ]
   let panelView = $state<'models' | 'customize'>('models')
   let panel = $state<HTMLElement>()
@@ -106,8 +108,8 @@
     if (!tiles) {
       tiles = sources.map(({ preset, frame, scene }) => ({
         preset,
-        image: pixel ? gridToSvg(pixelate(preset.character, scene, pixel))
-          : sceneMarkup(preset.character, scene, { id: uniqueId('preset'), look: mode === 'fur' || mode === 'paint' ? mode : 'smooth', frame, furDensity: .38 }),
+        image: pixel && !preset.preferredLook ? gridToSvg(pixelate(preset.character, scene, pixel))
+          : sceneMarkup(preset.character, scene, { id: uniqueId('preset'), look: preset.preferredLook ?? (mode === 'fur' || mode === 'paint' || mode === 'gel' ? mode : 'smooth'), frame, furDensity: .38 }),
       }))
       if (tileCache.size >= 8) tileCache.delete(tileCache.keys().next().value!)
       tileCache.set(key, tiles)
@@ -132,6 +134,7 @@
     load(preset.character)
     previousDraft = before
     selectedPreset = preset.id
+    if (preset.preferredLook) render.mode = preset.preferredLook
     void revealAvatarOnMobile()
   }
   const restoreDraft = () => {
@@ -148,12 +151,15 @@
   const edited = () => {
     seed = null
   }
-  const surprise = () => {
+  const surprise = (forceGel = false) => {
     const next = randomSeed()
     previousDraft = captureDraft()
     selectedPreset = null
-    character = generateCharacter(next)
-    seed = next
+    const gel = forceGel || render.mode === 'gel'
+    character = gel ? generateGelCharacter(next) : generateCharacter(next)
+    // Gel characters use the exact character link, without changing legacy seed decoding.
+    seed = gel ? null : next
+    if (gel) render.mode = 'gel'
     editingId = null
     playing = 'idle'
     face = null
@@ -541,11 +547,12 @@
                 <h2>Petits persos</h2>
                 <p>Choisis un modèle pour l’essayer.</p>
               </div>
-              <button onclick={surprise}>Au hasard</button>
+              <button onclick={() => surprise()}>Au hasard</button>
             </div>
             {#each gallery as { label, tiles } (label)}
               <section class="model-group" aria-label={label}>
                 <h3>{label}</h3>
+                {#if label === 'Gel 3D'}<button class="gel-random" onclick={() => surprise(true)}>Mélanger Gel 3D</button>{/if}
                 <div class="preset-grid">
                   {#each tiles as { preset, image } (preset.id)}
                     <button class="preset-card" type="button" aria-pressed={selectedPreset === preset.id}
@@ -845,6 +852,7 @@
   .library-heading p { margin: .2rem 0 0; font-size: .79rem; color: var(--muted); }
   .library-heading button { padding: .4rem .55rem; min-height: 2.35rem; }
   .model-group h3 { margin: 0 0 .4rem; font-size: .74rem; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+  .gel-random { margin: 0 0 .45rem; font-size: .78rem; }
   .preset-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
