@@ -13,6 +13,7 @@
   import { decodeCharacter, encodeCharacter, linkOf, parseLink } from '#lib/codec.js'
   import { copyPng, copySvg, download, downloadCharacter, fileNameOf } from '#lib/exporting.js'
   import { generateGelCharacter } from '#lib/gel-characters.js'
+  import { generateGlassCharacter } from '#lib/glass-characters.js'
   import { generateCharacter, generateTeam, randomSeed } from '#lib/random.js'
   import { team } from '#lib/team.svelte.js'
   import { render } from '#lib/render.svelte.js'
@@ -77,6 +78,7 @@
     { value: 'paint', label: 'Peint' },
     { value: 'fur', label: 'Peluche 3D' },
     { value: 'gel', label: 'Gel 3D' },
+    { value: 'glass', label: 'Verre opalin' },
   ]
   let panelView = $state<'models' | 'customize'>('models')
   let panel = $state<HTMLElement>()
@@ -109,7 +111,7 @@
       tiles = sources.map(({ preset, frame, scene }) => ({
         preset,
         image: pixel && !preset.preferredLook ? gridToSvg(pixelate(preset.character, scene, pixel))
-          : sceneMarkup(preset.character, scene, { id: uniqueId('preset'), look: preset.preferredLook ?? (mode === 'fur' || mode === 'paint' || mode === 'gel' ? mode : 'smooth'), frame, furDensity: .38 }),
+          : sceneMarkup(preset.character, scene, { id: uniqueId('preset'), look: preset.preferredLook ?? (mode === 'fur' || mode === 'paint' || mode === 'gel' || mode === 'glass' ? mode : 'smooth'), frame, furDensity: .38 }),
       }))
       if (tileCache.size >= 8) tileCache.delete(tileCache.keys().next().value!)
       tileCache.set(key, tiles)
@@ -156,9 +158,10 @@
     previousDraft = captureDraft()
     selectedPreset = null
     const gel = forceGel || render.mode === 'gel'
-    character = gel ? generateGelCharacter(next) : generateCharacter(next)
+    const glass = !forceGel && render.mode === 'glass'
+    character = glass ? generateGlassCharacter(next) : gel ? generateGelCharacter(next) : generateCharacter(next)
     // Gel characters use the exact character link, without changing legacy seed decoding.
-    seed = gel ? null : next
+    seed = gel || glass ? null : next
     if (gel) render.mode = 'gel'
     editingId = null
     playing = 'idle'
