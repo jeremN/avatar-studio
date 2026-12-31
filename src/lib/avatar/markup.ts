@@ -10,6 +10,7 @@ import {
 } from '@bible-strong/avatar-core'
 import { lightOf, mix, shadeOf } from './colors'
 import { gelMaterialDefs } from './gel'
+import { glassMaterialDefs, glassPasses } from './glass'
 import { projectFur, type FurFrame } from './fur'
 
 // One picture of a character, as a string of SVG. The live avatar, the gallery and the exports all
@@ -28,7 +29,7 @@ const path = (d: string, attrs: Record<string, string | number | undefined> = {}
 }
 
 /** How a scene is drawn: flat shapes, or painted by hand. */
-export type Look = 'smooth' | 'paint' | 'fur' | 'gel'
+export type Look = 'smooth' | 'paint' | 'fur' | 'gel' | 'glass'
 
 /**
  * The painted look, after the watercolour, impressionist style of games such as Skyward Sword:
@@ -109,18 +110,24 @@ export const sceneContent = (
   const painted = look === 'paint'
   const plush = look === 'fur'
   const gel = look === 'gel'
+  const glass = look === 'glass'
+  const translucent = gel || glass
   const gelGradients = new Map<string, string>()
   const gelPaths: string[] = []
   const shadowId = id + '-gel-shadow'
-  const gelShadow = gel ? `<radialGradient id="${shadowId}"><stop offset="0" stop-color="${colors.body}" stop-opacity=".47"/><stop offset=".46" stop-color="${colors.body}" stop-opacity=".25"/><stop offset="1" stop-color="${colors.body}" stop-opacity="0"/></radialGradient>` : ''
+  const gelShadow = translucent ? `<radialGradient id="${shadowId}"><stop offset="0" stop-color="${colors.body}" stop-opacity=".47"/><stop offset=".46" stop-color="${colors.body}" stop-opacity=".25"/><stop offset="1" stop-color="${colors.body}" stop-opacity="0"/></radialGradient>` : ''
   const gelPiece = (d: string, color: string, accessory = false) => {
     const ref = id + '-gel-' + (accessory ? 'trim-' : '') + color.replace('#', '')
-    if (!gelGradients.has(ref)) gelGradients.set(ref, gelMaterialDefs(ref, color, accessory))
+    if (!gelGradients.has(ref)) gelGradients.set(ref, glass ? glassMaterialDefs(ref, color, accessory) : gelMaterialDefs(ref, color, accessory))
     if (!d) return ''
     const shapeId = id + '-gel-shape-' + gelPaths.length
     // Share each projected contour across three light passes instead of serializing it three times.
     gelPaths.push(path(d, { id: shapeId }))
-    return ['body', 'rim', 'glint'].map(pass => `<use href="#${shapeId}" fill="url(#${ref}-${pass})"/>`).join('')
+    if (glass && !accessory) gelPaths.push(`<clipPath id="${shapeId}-bevel"><use href="#${shapeId}"/></clipPath>`)
+    const passes = glass ? glassPasses(accessory) : ['body', 'rim', 'glint']
+    const lit = passes.map(pass => `<use href="#${shapeId}" fill="url(#${ref}-${pass})"/>`).join('')
+    // The thin bright bevel traces the actual moving silhouette, not its bounding box.
+    return lit + (glass && !accessory ? `<g clip-path="url(#${shapeId}-bevel)"><use href="#${shapeId}" fill="none" stroke="url(#${ref}-bevel)" stroke-width="7" opacity=".61"/><use href="#${shapeId}" fill="none" stroke="#f4fbff" stroke-width="1.8" opacity=".72"/></g>` : '')
   }
   const fibres = plush && frame && (scene.spinner?.round ?? 0) < .99 ? projectFur(character, frame, furDensity) : null
   const plushGradients = new Map<string,string>()
@@ -182,7 +189,7 @@ export const sceneContent = (
     : ''
 
   const piece = (d: string, color: string, nodeID: string | null, clip?: string) => {
-    if (gel) {
+    if (translucent) {
       const shape = gelPiece(d, color, color !== colors.body)
       return clip ? `<g clip-path="${clip}">${shape}</g>` : shape
     }
@@ -208,13 +215,13 @@ export const sceneContent = (
     eyes + path(geometry.nosePath) + path(geometry.mouthPath) +
     '</g>'
 
-  const head = round >= 0.999 ? '' : gel ? gelPiece(geometry.headPath, colors.body) : path(geometry.headPath, { fill: material(colors.body, !!fibres?.primary) }) + (fibres?.primary?.svg ?? '')
-  const disc = spinner && round > 0 ? gel ? `<g opacity="${round}">${gelPiece(spinner.disc, colors.body)}</g>` : path(spinner.disc, { fill: paint(colors.body), opacity: round }) : ''
+  const head = round >= 0.999 ? '' : translucent ? gelPiece(geometry.headPath, colors.body) : path(geometry.headPath, { fill: material(colors.body, !!fibres?.primary) }) + (fibres?.primary?.svg ?? '')
+  const disc = spinner && round > 0 ? translucent ? `<g opacity="${round}">${gelPiece(spinner.disc, colors.body)}</g>` : path(spinner.disc, { fill: paint(colors.body), opacity: round }) : ''
 
   // The paint filter sits inside the moved group, so the strokes move with the body rather than
   // the body sliding under a fixed texture.
   const primary = character.body.primary
-  const shadow = gel && round < .99 ? `<ellipse cx="0" cy="${primary.height / 2 + 11}" rx="${primary.width * .38}" ry="${primary.width * .075}" fill="url(#${shadowId})" opacity="${fading}"/>` : ''
+  const shadow = translucent && round < .99 ? `<ellipse cx="0" cy="${primary.height / 2 + 11}" rx="${primary.width * .38}" ry="${primary.width * .075}" fill="url(#${shadowId})" opacity="${fading}"/>` : ''
   const body =
     shadow + outlineGroup + `<g opacity="${fading}">${back}</g>` + head + face + `<g opacity="${fading}">${front}</g>` + disc
   return (

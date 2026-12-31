@@ -129,8 +129,8 @@
       last = now
       // At a low frame rate the motion steps like a sprite's; the engine still runs smoothly.
       sinceDrawn += step
-      // Cap the layered paint, gel and fur looks without slowing the underlying pose engine.
-      const every = pixel?.fps ? 1 / pixel.fps : look === 'fur' ? 1 / 24 : look === 'paint' || look === 'gel' ? 1 / 30 : 0
+      // Cap the layered paint, glass, gel and fur looks without slowing the underlying pose engine.
+      const every = pixel?.fps ? 1 / pixel.fps : look === 'fur' ? 1 / 24 : look === 'paint' || look === 'gel' || look === 'glass' ? 1 / 30 : 0
       if (sinceDrawn >= every) {
         // The initial draw is immediate, but Infinity modulo the interval would poison the clock.
         sinceDrawn = every && Number.isFinite(sinceDrawn) ? sinceDrawn % every : 0
