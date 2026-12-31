@@ -4,14 +4,15 @@
   import { Botijo } from 'botijo/svelte'
   import { createMeter, type Meter } from 'botijo/audio'
   import { download, svgToPng } from '#lib/exporting.js'
-  import { createDraft, readDraft, encodeDraft, decodeDraft, optionsOf, resolvedColor, hexColor, resolvedShape, resolvedEyes,
+  import { createDraft, readDraft, encodeDraft, optionsOf, resolvedColor, hexColor, resolvedShape, resolvedEyes,
     finishes, shapes, states, gestures, badges, corners, snippet, type Draft, type Framework } from './model'
   import { recordInWorker } from './record'
+  import { restoreWorkshopDraft, saveWorkshopDraft, LOCAL_DRAFT_KEY } from './workshop-draft'
   import Sculptor from './Sculptor.svelte'
   import DemoLab from './DemoLab.svelte'
 
-  const KEY='avatar-studio:botijo:v1'
   let draft=$state<Draft>(createDraft())
+  let source=$state<'local'|'shared'>('local')
   let ready=$state(false)
   let tab=$state<'design'|'motion'|'sculpt'|'code'|'uses'>('design')
   let bot:Botijo|undefined=$state()
@@ -34,19 +35,35 @@
   const finishThumbs=CATALOG.finish.map(finish=>({finish,url:botijoDataUri({shape:'pebble',name:'matiere',color:['grape','sky'],eyes:'pill',finish,size:96,shadow:true})}))
   const eyesThumbs=CATALOG.eyes.map(eyes=>({eyes,url:botijoDataUri({shape:'circle',name:'yeux',color:'milk',eyes,finish:'flat',size:64})}))
   const say=(text:string)=>{note=text;clearTimeout(timer);timer=setTimeout(()=>note='',4500)}
+  // Access to localStorage itself can also throw in a restricted browser.
+  const storage={
+    getItem:(key:string)=>localStorage.getItem(key),
+    setItem:(key:string,value:string)=>localStorage.setItem(key,value),
+  }
   function restore(){
+    const next=restoreWorkshopDraft(location.hash,storage)
+    source=next.source
+    draft=next.draft
+    if(next.warning)say(next.warning)
+  }
+  function returnToWorkshop(){
+    history.replaceState(history.state,'','#botijo')
+    restore()
+  }
+  function adoptShare(){
     try{
-      const share=decodeDraft(location.hash)
-      if(share){draft=share;return}
-    }catch(e){say(e instanceof Error?e.message:'Lien illisible.')}
-    // A malformed share must not wipe a previous locally saved identity.
-    try{
-      const saved=localStorage.getItem(KEY)
-      if(saved)draft=readDraft(JSON.parse(saved))
-    }catch(e){say(e instanceof Error?e.message:'Configuration illisible.')}
+      if(storage.getItem(LOCAL_DRAFT_KEY)&&!window.confirm('Remplacer ton brouillon local par cet avatar ?'))return
+    }catch{/* Storage is optional; save below reports failure. */}
+    if(!saveWorkshopDraft({draft:plain,source:'local'},storage)){
+      say('Enregistrement impossible. Exporte le JSON pour conserver cet avatar.')
+      return
+    }
+    history.replaceState(history.state,'','#botijo')
+    source='local'
+    say('Avatar enregistré dans ton atelier.')
   }
   onMount(()=>{restore();ready=true;window.addEventListener('hashchange',restore);return()=>window.removeEventListener('hashchange',restore)})
-  $effect(()=>{if(ready){try{localStorage.setItem(KEY,JSON.stringify(plain))}catch{/* Storage optional. */}}})
+  $effect(()=>{if(ready)saveWorkshopDraft({draft:plain,source},storage)})
   onDestroy(()=>{stopMic();clearTimeout(timer)})
 
   function auto(){draft.shape='auto';draft.color='auto';draft.second='';draft.eyes='auto'}
@@ -99,6 +116,12 @@
     <div><p class="eyebrow">AVATAR STUDIO / FORMES LIBRES</p><h1>Un petit monde vivant.</h1><p>Une silhouette, deux yeux, une infinité de personnalités.</p></div>
     <a class="source" href="https://github.com/zamarrowski/botijo" target="_blank" rel="noreferrer">Moteur Botijo · MIT</a>
   </div>
+  {#if source==='shared'}
+    <aside class="share-notice" aria-label="Avatar partagé">
+      <div><b>Avatar partagé</b><p>Modifie-le et exporte-le librement. Ton brouillon local reste intact tant que tu ne gardes pas cet avatar.</p></div>
+      <div class="share-actions"><button onclick={returnToWorkshop}>Mon atelier</button><button class="primary" onclick={adoptShare}>Garder cet avatar</button></div>
+    </aside>
+  {/if}
   <div class="work-area">
     <section class="preview-card" aria-label="Aperçu de l’avatar">
       <div class="preview-top">
@@ -185,6 +208,9 @@
   .eyebrow{font-size:.68rem!important;font-weight:700;letter-spacing:.13em;color:#7568ad!important;margin:0 0 7px!important}
   h1{font-size:clamp(1.7rem,3.8vw,2.4rem);line-height:1.04;letter-spacing:-.045em;margin:0 0 6px}
   .intro p{font-size:.91rem;color:#686e7d;margin:0}.source{font-size:.76rem;color:#686e7d;text-decoration:none;white-space:nowrap;padding:9px 11px;border:1px solid #e4e1da;border-radius:20px}
+  .share-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:0 0 16px;background:#efebfa;border:1px solid #dcd3ee;border-radius:12px;color:#33236b}
+  .share-notice b{font-size:.87rem}.share-notice p{font-size:.78rem;line-height:1.45;margin:3px 0 0}.share-actions{display:flex;gap:6px;flex-shrink:0}
+  @media(max-width:600px){.share-notice{align-items:flex-start;flex-direction:column}.share-actions{width:100%}.share-actions button{flex:1}}
   .work-area{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start;gap:16px}
   .preview-card,.controls{background:#fff;border:1px solid #e4e1da;border-radius:19px;min-width:0}
   .preview-card{position:sticky;top:10px;padding:16px}
