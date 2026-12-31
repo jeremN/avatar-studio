@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { CATALOG, COLORS, botijoDataUri, renderBotijo, recordBotijo, poseOf, type BotijoOptions, type Tint } from 'botijo'
+  import { CATALOG, COLORS, botijoDataUri, renderBotijo, poseOf, type BotijoOptions, type Tint } from 'botijo'
   import { Botijo } from 'botijo/svelte'
   import { createMeter, type Meter } from 'botijo/audio'
   import { download, svgToPng } from '#lib/exporting.js'
   import { createDraft, readDraft, encodeDraft, decodeDraft, optionsOf, resolvedColor, hexColor, resolvedShape, resolvedEyes,
     finishes, shapes, states, gestures, badges, corners, snippet, type Draft, type Framework } from './model'
+  import { recordInWorker } from './record'
   import Sculptor from './Sculptor.svelte'
   import DemoLab from './DemoLab.svelte'
 
@@ -61,7 +62,7 @@
     try{
       await new Promise(resolve=>setTimeout(resolve,0))
       if(kind==='svg')download(name+'.svg',renderBotijo(options),'image/svg+xml')
-      if(kind==='animated')download(name+'-anime.svg',recordBotijo({...options,animate:true}),'image/svg+xml')
+      if(kind==='animated')download(name+'-anime.svg',await recordInWorker({...options,animate:true}),'image/svg+xml')
       if(kind==='png')download(name+'.png',await svgToPng(renderBotijo({...options,size:1024}),1024),'image/png')
       if(kind==='config')download(name+'.botijo.json',JSON.stringify(snapshot,null,2))
       if(kind==='pose')download(name+'.pose.json',JSON.stringify(poseOf(options),null,2))
@@ -148,13 +149,13 @@
         <fieldset><legend>Gestes <span>9</span></legend><div class="state-grid">{#each CATALOG.gesture as gesture}<button onclick={()=>bot?.play(gesture)}>{gestures[gesture]}</button>{/each}</div><p class="hint">Le geste se joue par-dessus l’état et le bot reprend sa pose.</p></fieldset>
         <fieldset><legend>À l’écran</legend>
           <label class="field">Animation<select bind:value={draft.animate}><option value="always">Toujours</option><option value="hover">Au survol</option><option value="never">Immobile</option></select></label>
-          <label class="field">Vitesse <output>{draft.speed.toFixed(2)}×</output><input type="range" min=".25" max="2" step=".05" bind:value={draft.speed}/></label>
+          <label class="field">Vitesse <output>{draft.speed.toFixed(2)}×</output><input aria-label="Vitesse d’animation" type="range" min=".25" max="2" step=".05" bind:value={draft.speed}/></label>
           <label class="toggle"><input type="checkbox" bind:checked={draft.follow}/> Suivre le pointeur</label><label class="toggle"><input type="checkbox" bind:checked={draft.interactive}/> Réagir au toucher</label><label class="toggle"><input type="checkbox" bind:checked={draft.shadow}/> Ombre douce</label>
           <div class="inline"><button bind:this={gazeTarget} onclick={()=>bot?.lookAt(gazeTarget??null)}>Regarde ici</button><button onclick={()=>bot?.lookAt(null)}>Libérer le regard</button></div>
         </fieldset>
         <fieldset><legend>Badge</legend><div class="two"><label class="field">Symbole<select bind:value={draft.badge}>{#each ['auto',...CATALOG.badge] as badge}<option value={badge}>{badges[badge as keyof typeof badges]}</option>{/each}</select></label><label class="field">Position<select bind:value={draft.badgeCorner}>{#each CATALOG.badgeCorner as corner}<option value={corner}>{corners[corner]}</option>{/each}</select></label></div><label class="field">Couleur du badge<input type="color" value={hexColor(draft.badgeColor)} oninput={e=>draft.badgeColor=e.currentTarget.value as Tint}/></label></fieldset>
         <fieldset><legend>Voix</legend><p class="hint">Simule l’intensité sonore ou autorise ton micro : rien n’est transmis ni enregistré.</p>
-          <label class="field">Volume de simulation <output>{Math.round(draft.level*100)}%</output><input type="range" min="0" max="1" step=".01" bind:value={draft.level} disabled={micState==='on'} oninput={()=>{if(draft.state!=='listening')draft.state='speaking'}}/></label>
+          <label class="field">Volume de simulation <output>{Math.round(draft.level*100)}%</output><input aria-label="Volume de simulation" type="range" min="0" max="1" step=".01" bind:value={draft.level} disabled={micState==='on'} oninput={()=>{if(draft.state!=='listening')draft.state='speaking'}}/></label>
           {#if micState==='off'}<button onclick={startMic}>Activer mon microphone</button>{:else}<button onclick={stopMic}>{micState==='pending'?'Annuler':'Couper le microphone'}</button>{/if}
         </fieldset>
       {:else if tab==='sculpt'}

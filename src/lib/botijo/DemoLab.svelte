@@ -39,7 +39,7 @@
 <div class="demo">
   {#if mode==='meeting'}
     <div class="participants">
-      {#each people as name}<button class="person" aria-pressed={speaker===name} onclick={()=>{speaker=name}}><Botijo {...options} name={name} state={speaker===name?'speaking':'listening'} shape={undefined} eyes={undefined} color={undefined} size={64} level={speaker===name ? .75 : 0}/><small>{name}</small></button>{/each}
+      {#each people as name}<button class="person" aria-label={name} aria-pressed={speaker===name} onclick={()=>{speaker=name}}><Botijo {...options} name={name} state={speaker===name?'speaking':'listening'} shape={undefined} eyes={undefined} color={undefined} size={64} level={speaker===name ? .75 : 0}/><small>{name}</small></button>{/each}
     </div><p>{speaker} parle. Les autres écoutent.</p>
   {:else}
     <div class="status">

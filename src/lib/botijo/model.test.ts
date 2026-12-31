@@ -39,6 +39,7 @@ describe('Botijo workshop configuration',()=>{
     expect(still).toMatch(/^<svg/)
     expect(animated).toMatch(/^<svg/)
     expect(animated.length).toBeGreaterThan(still.length)
+    expect(animated).toContain('<animate')
     expect(animated).toContain('prefers-reduced-motion')
     expect(still+animated).not.toMatch(/<script|https?:\/\/(?!www\.w3\.org)/)
   },15000)
