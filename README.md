@@ -72,6 +72,32 @@ Voir la [documentation GitHub Pages](https://docs.github.com/fr/pages/getting-st
 | `src/lib/team.svelte.ts`        | L'équipe, gardée dans `localStorage`                                  |
 | `src/lib/ui/*`                  | Inspecteur, champs de forme, vue Équipe                               |
 
+### Formes libres (Botijo)
+
+L'onglet « Formes libres » complète l'atelier d'origine avec le moteur SVG
+[Botijo](https://github.com/zamarrowski/botijo), version exacte 0.4.0, copyright Sergio Zamarro,
+licence MIT ([texte de la licence](static/licenses/botijo-MIT.txt)). Son code est chargé à la demande.
+L'atelier historique, son format et ses exports pixel restent indépendants. Le retour à l'atelier
+conserve le personnage natif courant, sans convertir le corps entre moteurs.
+
+- 18 silhouettes, 6 types d'yeux, 16 palettes, couleurs personnalisées et dégradé bicolore.
+- 9 matières (brillant, mat, nacre, verre, aplat, contour, peluche, crochet, duvet).
+- 25 états, 9 gestes, badges, vitesse, regard, réaction au toucher, aperçu aux tailles de chat.
+- Sculpture interactive en volumes fusionnés, contour JSON ou rayons ; formes personnalisées
+  conservées dans le JSON du projet et dans le lien complet.
+- Simulation de volume et, sur clic explicite, microphone (analyse locale du volume, sans
+  enregistrement ni transmission ; tracks arrêtés à la sortie du panneau).
+- Sept démonstrations locales (agent, connexion fictive, transfert, réunion, tâches, avis, guide).
+- SVG fixe et animé autonome (respect du mouvement réduit), PNG transparent, JSON du projet
+  et JSON de la pose ; import, partage du modèle, snippets Svelte/React/Vue/Solid/Preact/JS.
+- Le serveur SVG peut être intégré à un projet avec serveur via `botijo/server`.
+  GitHub Pages reste entièrement statique : le lien du studio ouvre le modèle, ce n'est pas
+  une route serveur SVG. Les exports SVG n'ont pas besoin du serveur.
+
+Ce moteur conserve son schéma séparé et sa propre configuration locale. Les changements de matières
+ne modifient pas les autres personnages ni les équipes de l'atelier natif.
+
+
 ### Gel 3D
 
 La galerie **Gel 3D** contient six personnages originaux (Rubis, Azur, Pépino, Solstice, Cristal et Zest).
