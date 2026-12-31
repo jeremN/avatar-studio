@@ -1,5 +1,7 @@
 import { CATALOG, COLORS, defineShape, traitsOf, type BotijoOptions, type ShapeDefinition,
-  type Shape, type Eyes, type Finish, type State, type Badge, type BadgeCorner, type Tint } from 'botijo'
+  type Shape, type Eyes, type State, type Badge, type BadgeCorner, type Tint } from 'botijo'
+import { baseBotijoFinish, isStudioFinish, materials, type StudioFinish } from '../materials'
+import { hasStudioFilter, studioFilter } from './styled'
 
 export type Ball = [number, number, number]
 export type Sculpt =
@@ -14,7 +16,7 @@ export type Draft = {
   eyes: Eyes | 'auto'
   color: Tint | 'auto'
   second: Tint | ''
-  finish: Finish
+  finish: StudioFinish
   state: State
   badge: Badge | 'auto'
   badgeCorner: BadgeCorner
@@ -60,7 +62,7 @@ export function readDraft(v:unknown): Draft {
     !(v.shape==='auto'||v.shape==='custom'||has(CATALOG.shape,v.shape)) ||
     !(v.eyes==='auto'||has(CATALOG.eyes,v.eyes)) ||
     !(v.color==='auto'||tint(v.color)) || !(v.second===''||tint(v.second)) ||
-    !has(CATALOG.finish,v.finish)||!has(CATALOG.state,v.state)||
+    !isStudioFinish(v.finish)||!has(CATALOG.state,v.state)||
     !(v.badge==='auto'||has(CATALOG.badge,v.badge))||!has(CATALOG.badgeCorner,v.badgeCorner)||!tint(v.badgeColor)||
     !finite(v.speed,.25,2)||!has(['always','hover','never'] as const,v.animate)||
     typeof v.follow!=='boolean'||typeof v.interactive!=='boolean'||typeof v.shadow!=='boolean'||!finite(v.level,0,1))
@@ -80,7 +82,7 @@ export const resolvedEyes = (d:Draft) => d.eyes==='auto'?traitsOf(d.name).eyes:d
 export function optionsOf(d:Draft): BotijoOptions {
   const shape = resolvedShape(d), color=resolvedColor(d)
   return {name:d.name,shape:shape==='custom'?defineShape(shapeDefinition(d.sculpt)):shape,
-    eyes:resolvedEyes(d),color:d.second?[color,d.second]:color,finish:d.finish,state:d.state,
+    eyes:resolvedEyes(d),color:d.second?[color,d.second]:color,finish:baseBotijoFinish(d.finish),state:d.state,
     badge:d.badge==='auto'?undefined:d.badge,badgeCorner:d.badgeCorner,badgeColor:d.badgeColor,
     animate:d.animate==='always'?true:d.animate==='hover'?'hover':false,shadow:d.shadow,follow:d.follow,
     interactive:d.interactive,speed:d.speed,level:d.level,label:d.name}
@@ -93,9 +95,7 @@ export function decodeDraft(hash:string): Draft|null {
   return readDraft(JSON.parse(decodeURIComponent(hash.slice(8))))
 }
 
-export const finishes: Record<Finish,string> = {
- gloss:'Brillant',matte:'Mat',pearl:'Nacre',glass:'Verre',flat:'Aplat',line:'Contour',plush:'Peluche',crochet:'Crochet',fuzz:'Duvet',
-}
+export const finishes = Object.fromEntries(materials.map(m=>[m.botijo,m.label])) as Record<StudioFinish,string>
 export const shapes: Record<Shape,string> = {
  circle:'Rond',squircle:'Carré doux',pebble:'Galet',pill:'Capsule',egg:'Œuf',drop:'Goutte',triangle:'Triangle',
  diamond:'Losange',hexagon:'Hexagone',star:'Étoile',flower:'Fleur',clover:'Trèfle',heart:'Cœur',cloud:'Nuage',
@@ -126,10 +126,19 @@ export function snippet(d:Draft,framework:Framework):string {
   const shapeCode=custom?'const shape = defineShape('+JSON.stringify(shapeDefinition(d.sculpt),null,2)+')\n':''
   const json=JSON.stringify(serial,null,2)
   const optionsCode='const options = '+(custom?json.slice(0,-2)+',\n  shape\n}':json)+' as const'
-  if(framework==='server')return '// Route SvelteKit (+server.ts), sur une application avec serveur.\n// GitHub Pages ne peut pas exécuter ce handler.\nexport { serveBotijo as GET } from \'botijo/server\'\n\n// Pour un modèle personnalisé, utilisez renderBotijo(options) ou recordBotijo(options).'
+  const fx=hasStudioFilter(d.finish)
+  const filterId='avatar-studio-fx-'+d.finish
+  const filter=fx?studioFilter(d.finish, filterId):''
+  const svgDefs=fx?'<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>'+filter+'</defs></svg>':''
+  const svgAttr=fx?` filter="url(#${filterId})"`:''
+  if(framework==='server'){
+    if(fx)return "// Route serveur SVG (SvelteKit +server.ts). Configuration fixe de cet avatar.\nimport { renderBotijo, recordBotijo"+(custom?', defineShape':'')+" } from 'botijo'\n"+shapeCode+optionsCode+"\nexport function GET({url}: {url: URL}) {\n  const svg = url.searchParams.has('animate') ? recordBotijo(options) : renderBotijo(options)\n  const styled = svg.replace('<svg ', "+JSON.stringify('<svg filter="url(#'+filterId+')" ')+").replace('</svg>', "+JSON.stringify('<defs>'+filter+'</defs></svg>')+")\n  return new Response(styled, { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' } })\n}"
+    return "// Route SvelteKit (+server.ts), sur une application avec serveur.\n// GitHub Pages ne peut pas exécuter ce handler.\nexport { serveBotijo as GET } from 'botijo/server'\n\n// Pour un modèle personnalisé, utilisez renderBotijo(options) ou recordBotijo(options)."
+  }
   const imp=custom?"import { defineShape } from 'botijo'\n":''
-  if(framework==='vanilla') return "import { mountBotijo"+(custom?', defineShape':'')+" } from 'botijo'\n"+shapeCode+optionsCode.replace(' as const','')+"\n\nconst avatar = mountBotijo('#avatar', options)\n// avatar.update({ state: 'working' })\n// avatar.destroy()"
-  if(framework==='svelte')return '<script lang="ts">\n'+imp+"import { Botijo } from 'botijo/svelte'\n"+shapeCode+optionsCode+'\n</script>\n\n<Botijo {...options} size={96} />'
-  if(framework==='vue')return '<script setup lang="ts">\n'+imp+"import { Botijo } from 'botijo/vue'\n"+shapeCode+optionsCode+'\n</script>\n\n<template>\n  <Botijo v-bind="options" :size="96" />\n</template>'
-  return imp+`import { Botijo } from 'botijo/${framework}'\n`+shapeCode+optionsCode+'\n\nexport const Avatar = () => <Botijo {...options} size={96} />'
+  if(framework==='vanilla') return "import { mountBotijo"+(custom?', defineShape':'')+" } from 'botijo'\n"+shapeCode+optionsCode.replace(' as const','')+"\n\n"+(fx?"document.body.insertAdjacentHTML('beforeend', "+JSON.stringify(svgDefs)+")\n":'')+"const avatar = mountBotijo('#avatar', options)\n"+(fx?`avatar.element.setAttribute('filter', 'url(#${filterId})')\n`:'')+"// avatar.update({ state: 'working' })\n// avatar.destroy()"
+  if(framework==='svelte')return '<script lang="ts">\n'+imp+"import { Botijo } from 'botijo/svelte'\n"+shapeCode+optionsCode+(fx?'\nconst filter = '+JSON.stringify(filter):'')+'\n</script>\n\n'+(fx?'<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>{@html filter}</defs></svg>\n':'')+'<Botijo {...options} size={96}'+svgAttr+' />'
+  if(framework==='vue')return '<script setup lang="ts">\n'+imp+"import { Botijo } from 'botijo/vue'\n"+shapeCode+optionsCode+(fx?'\nconst filter = '+JSON.stringify(filter):'')+'\n</script>\n\n<template>\n  '+(fx?'<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs v-html="filter" /></svg>\n  ':'')+'<Botijo v-bind="options" :size="96"'+svgAttr+' />\n</template>'
+  const defs=framework==='solid'?'<svg width="0" height="0" aria-hidden="true" style={{position:"absolute"}}><defs innerHTML={filter} /></svg>':'<svg width="0" height="0" aria-hidden="true" style={{position:"absolute"}}><defs dangerouslySetInnerHTML={{__html:filter}} /></svg>'
+  return imp+`import { Botijo } from 'botijo/${framework}'\n`+shapeCode+optionsCode+(fx?'\nconst filter = '+JSON.stringify(filter):'')+'\n\nexport const Avatar = () => '+(fx?'<> '+defs+' ':'')+'<Botijo {...options} size={96}'+svgAttr+' />'+(fx?' </>':'')
 }

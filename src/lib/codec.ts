@@ -1,4 +1,6 @@
 import { readCharacter, type AvatarCharacter } from '@bible-strong/avatar-core'
+import { isMaterial, type Material } from './materials'
+import { pixelResolutions, type PixelSettings } from './avatar/pixel'
 
 // Short links. A character is packed field by field into variable-length integers, then written
 // in base64url: a plain sphere fits in about 30 characters, a detailed one in a few hundred,
@@ -240,26 +242,35 @@ const fromBase64Url = (text: string) => {
  * What the address says: a seed (`#s=k3x9`), a character (`#c=…`) or a team (`#t=…~…`).
  * A seed is the shortest: it is used as long as the character is still the one drawn from it.
  */
-export type LinkTarget =
+export type LinkTarget = (
   | { kind: 'seed'; seed: number }
   | { kind: 'character'; code: string }
   | { kind: 'team'; codes: string[] }
+) & { material?: Material; pixel?: PixelSettings }
 
 export const linkOf = (target: LinkTarget) => {
-  if (target.kind === 'seed') return `s=${target.seed.toString(36)}`
-  if (target.kind === 'character') return `c=${target.code}`
-  return `t=${target.codes.join('~')}`
+  const identity=target.kind === 'seed' ? `s=${target.seed.toString(36)}` : target.kind==='character' ? `c=${target.code}` : `t=${target.codes.join('~')}`
+  const p=target.pixel
+  const style=target.material?`&m=${target.material}`:''
+  return identity+style+(target.material==='pixel'&&p?`&p=${p.resolution},${p.fps},${Number(p.shading)},${Number(p.outline)}`:'')
 }
 
 export const parseLink = (hash: string): LinkTarget | null => {
-  const text = hash.replace(/^#/, '')
+  const [text,...extra] = hash.replace(/^#/, '').split('&')
   const [key, value] = [text.slice(0, 2), text.slice(2)]
   if (!value) return null
+  const params=new URLSearchParams(extra.join('&'))
+  const material=params.get('m')
+  const mode=isMaterial(material)?{material}:{}
+  const [resolution,fps,shading,outline]=params.get('p')?.split(',').map(Number)??[]
+  const pixel = material==='pixel' && pixelResolutions.some(r=>r===resolution) && [0,8,12,24].includes(fps) && [0,1].includes(shading) && [0,1].includes(outline)
+    ? {pixel:{resolution,fps,shading:!!shading,outline:!!outline}} : {}
+  const appearance={...mode,...pixel}
   if (key === 's=') {
-    const seed = parseInt(value, 36)
-    return Number.isFinite(seed) ? { kind: 'seed', seed } : null
+    const seed = /^[0-9a-z]+$/i.test(value)?parseInt(value,36):NaN
+    return Number.isFinite(seed) ? { kind: 'seed', seed, ...appearance } : null
   }
-  if (key === 'c=') return { kind: 'character', code: value }
-  if (key === 't=') return { kind: 'team', codes: value.split('~').filter(Boolean) }
+  if (key === 'c=') return { kind: 'character', code: value, ...appearance }
+  if (key === 't=') return { kind: 'team', codes: value.split('~').filter(Boolean), ...appearance }
   return null
 }

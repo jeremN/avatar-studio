@@ -31,13 +31,13 @@ const coord = (x: number) => Math.round(x * 10) / 10
 // Fibres grow only on round masses. The visor, its thin glint and hard trims remain bare.
 const isFur = (s: SurfaceConfig) => s.type === 'sphere' && Math.min(s.width, s.height, s.depth) >= 10
 const cache = new Map<string, Fibre[]>()
-function groom(s: SurfaceConfig, seed: number, density: number) {
-  const key = [s.width,s.height,s.depth,s.roundness,seed,density].join(':')
+function groom(s: SurfaceConfig, seed: number, density: number, short: boolean) {
+  const key = JSON.stringify([s,seed,density,short])
   const stored = cache.get(key)
   if (stored) return stored
   const area = (s.width * s.height + s.width * s.depth + s.height * s.depth) / 3
   const count = Math.min(7800, Math.ceil(Math.max(100, area * .245) * density))
-  const length = Math.min(8.7, Math.max(2.4, Math.min(s.width, s.height) * .052))
+  const length = Math.min(8.7, Math.max(2.4, Math.min(s.width, s.height) * .052)) * (short ? .44 : 1)
   const fibres = Array.from({length:count}, (_, index): Fibre => {
     const k = index + seed * 7919
     // A jittered low-discrepancy distribution on the sphere; never sample at render time.
@@ -58,17 +58,23 @@ function groom(s: SurfaceConfig, seed: number, density: number) {
 }
 
 /** Render curved hairs sampled in object space, with the same pose and camera as the SVG. */
-export function projectFur(character: Readonly<AvatarCharacter>, frame: FurFrame, density = 1) {
+export function projectFur(character: Readonly<AvatarCharacter>, frame: FurFrame, density = 1, variant: 'fur' | 'fuzz' = 'fur') {
   const head = frameOrientation(frame)
   const {primary,nodes} = bodyFromDefinition(character.body)
+  // The existing plush robots have a small dark glass visor in front of a
+  // larger round hood. Keep that deliberate hard trim, but allow a rounded
+  // cube, trapezoid, capsule etc. to be a plush body, not an untextured visor.
+  const visor = primary.type === 'cube' && character.colors.body === '#262938' &&
+    nodes.some(n => n.surface.type === 'sphere' && n.position[2] < -20 && n.surface.width > primary.width * 1.35)
+  const short = variant === 'fuzz'
   const project = ([x, y, z]: Point3) => {
     const scale = camera / (camera-z*character.face.perspective)
     return coord(x*scale)+' '+coord(y*scale)
   }
-  const draw = (s: SurfaceConfig, colour: string, seed: number, rotation: Quaternion, position: Point3): FurPart | undefined => {
-    if (!isFur(s)) return
+  const draw = (s: SurfaceConfig, colour: string, seed: number, rotation: Quaternion, position: Point3, main = false): FurPart | undefined => {
+    if (!(isFur(s) || main && !visor && Math.min(s.width,s.height,s.depth) >= 10)) return
     const groups = ['', '', '', '', '', '', '']
-    for (const fibre of groom(s, seed, density)) {
+    for (const fibre of groom(s, seed, short ? Math.min(1,density*1.35) : density, short)) {
       const normal = rotateWithQuaternion(rotation, fibre.normal)
       const root = add(rotateWithQuaternion(rotation,fibre.root),position)
       const toEye: Point3 = [-root[0]*character.face.perspective,-root[1]*character.face.perspective,camera-root[2]*character.face.perspective]
@@ -87,7 +93,7 @@ export function projectFur(character: Readonly<AvatarCharacter>, frame: FurFrame
       mix(colour,'#753e28',.095),mix(colour,'#ffeece',.24),mix(colour,'#ffeac9',.43),
       mix(colour,'#fff0d6',.63),
     ]
-    const widths = [.83,.79,.69,.66,.64,.59,.56]
+    const widths = [.83,.79,.69,.66,.64,.59,.56].map(w=>short?w*.82:w)
     const strokes = groups.map((d,i)=> d && `<path d="${d}" stroke="${palette[i]}" stroke-width="${widths[i]}"/>`).join('')
     return {svg:`<g data-fibres="" fill="none" stroke-linecap="round" opacity=".92">${strokes}</g>`}
   }
@@ -98,5 +104,5 @@ export function projectFur(character: Readonly<AvatarCharacter>, frame: FurFrame
     const part = draw(node.surface,node.color ?? character.colors.body,i+1,rotation,rotateWithQuaternion(parent,node.position))
     if (part) parts.set(node.id,part)
   })
-  return {primary:draw(primary, character.colors.body,0,head,[0,0,0]),parts}
+  return {primary:draw(primary, character.colors.body,0,head,[0,0,0],true),parts}
 }

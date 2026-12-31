@@ -1,13 +1,14 @@
 import type { Look } from './avatar/markup'
+import { isMaterial, lookFor, type Material } from './materials'
 import { defaultPixelSettings, type PixelSettings } from './avatar/pixel'
 
-// How avatars are drawn everywhere in the Studio: smooth shapes, pixel art or painted by hand. Kept in this
-// browser, like the team.
+// The material is independent of the model and shared by the classic gallery, stage and exports.
+// The current choice is kept in this browser.
 
 const KEY = 'avatar-studio:render'
 
 class Render {
-  mode = $state<'vector' | 'pixel' | 'paint' | 'fur' | 'gel' | 'glass'>('vector')
+  mode = $state<Material>('vector')
   pixelSettings = $state<PixelSettings>({ ...defaultPixelSettings })
 
   /** What an avatar takes as its `pixel` prop. */
@@ -17,13 +18,13 @@ class Render {
 
   /** What an avatar takes as its `look` prop. */
   get look(): Look {
-    return this.mode === 'fur' || this.mode === 'paint' || this.mode === 'gel' || this.mode === 'glass' ? this.mode : 'smooth'
+    return lookFor(this.mode)
   }
 
   init() {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-      if (['vector', 'pixel', 'paint', 'fur', 'gel', 'glass'].includes(saved?.mode)) this.mode = saved.mode
+      if (isMaterial(saved?.mode)) this.mode = saved.mode
       if (saved?.pixel) this.pixelSettings = { ...defaultPixelSettings, ...saved.pixel }
     } catch {
       // Keep the defaults.
